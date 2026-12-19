@@ -1,6 +1,6 @@
 # Launch copy
 
-Replace the bracketed links before posting. Keep the limitations in the copy.
+Keep the limitations in the copy when editing it for a specific channel.
 
 ## Hacker News comment
 
@@ -8,7 +8,7 @@ I spent the weekend trying Rattle on an Apple Silicon Mac. AnTT built with the p
 
 I also compiled a small Rattle program with the reference stage0 compiler and ran the resulting x86-64 Linux binary in Docker. It sums 1..10 and exits 55. This was `--unproved` and `core` only, so it is a pipeline test, not a verified application or the full self-hosted compiler.
 
-Write-up, patch, and reproducible demo: [repository]
+Write-up, patch, and reproducible demo: https://github.com/astrocodelp/stellarfirm-rattle-lab
 
 The part I want to explore next is the agent proof loop: a checker exposed over MCP, fast feedback on holes, and an `antt-core` recheck for results that matter. If you have tried AnTT on macOS or have ideas for proof-repair benchmarks, I'd like to compare notes.
 
@@ -22,7 +22,7 @@ The first problem was AnTT's cache on macOS. It reads a Linux path and an ELF bu
 
 We're turning this into an open toolkit: an AnTT MCP server, a GitHub Action, and a small proof benchmark. We're also building a free AnTT Proof Reviewer for StellarFirm, where an agent can check a project, explain the first error, and propose a fix for your approval.
 
-The code and write-up are here: [repository]
+The code and write-up are here: https://github.com/astrocodelp/stellarfirm-rattle-lab
 
 If you work on proof assistants or agent tooling, I'd value your criticism. What would make a proof-repair benchmark worth trusting?
 
@@ -30,4 +30,4 @@ If you work on proof assistants or agent tooling, I'd value your criticism. What
 
 We ran a Rattle program on a Mac this week. AnTT needed a macOS cache fix first. Now we're building an AnTT MCP server, a GitHub Action, and a proof benchmark around it.
 
-Patch, tests, and the `--unproved` demo: [repository]
+Patch, tests, and the `--unproved` demo: https://github.com/astrocodelp/stellarfirm-rattle-lab

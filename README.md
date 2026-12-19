@@ -4,6 +4,8 @@ Agent tools and reproducible examples for [Rattle](https://github.com/anthropics
 
 Rattle is a research preview. This repository is independent work and is not affiliated with Anthropic. The upstream compiler is not accepting contributions right now, so the patches here are published as a fork-friendly series with tests and reproduction steps.
 
+Feedback thread on Rattle: [anthropics/rattle#62](https://github.com/anthropics/rattle/issues/62).
+
 ## What is here
 
 | Path | What it does |

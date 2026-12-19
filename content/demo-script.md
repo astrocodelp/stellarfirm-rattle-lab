@@ -66,6 +66,6 @@ Say:
 
 On-screen links:
 
-- Toolkit repository: `[add repository URL]`
+- Toolkit repository: https://github.com/astrocodelp/stellarfirm-rattle-lab
 - AnTT Proof Reviewer: `[add marketplace URL]`
 - macOS patch and write-up: `[add article URL]`

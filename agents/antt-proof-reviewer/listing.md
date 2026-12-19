@@ -42,9 +42,9 @@ You get a checked AnTT project or a clear account of the remaining goal, with no
 
 ## Links
 
-- Toolkit: `[add repository URL]`
-- Setup guide: `[add documentation URL]`
-- Example report: `[add example URL]`
+- Toolkit: https://github.com/astrocodelp/stellarfirm-rattle-lab
+- Setup guide: https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/packages/antt-mcp/README.md
+- Example report: https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/patches/test-results.txt
 
 ## Owner steps
 
