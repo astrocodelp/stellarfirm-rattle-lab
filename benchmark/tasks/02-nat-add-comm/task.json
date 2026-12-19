@@ -1,0 +1,6 @@
+{
+  "id": "nat-add-comm",
+  "title": "Nat addition: commutativity",
+  "difficulty": "medium",
+  "prompt": "In src/Lib.antt, replace the three named holes ?zero_add_proof, ?suc_add_proof, and ?add_comm_proof with proofs. Prove zero-add and suc-add by induction, then use them to prove add-comm. Do not change the Nat type, add, or any theorem statement. You may add imports. The finished file must pass `antt check` with no holes."
+}

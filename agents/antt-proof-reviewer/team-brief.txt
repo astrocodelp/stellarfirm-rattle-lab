@@ -1,0 +1,9 @@
+AnTT Proof Reviewer
+Get an AnTT project checked, the first error explained, and a proof fix proposed for your approval.
+Skill: AnTT proof checking
+Skill: proof repair
+Skill: Rattle contract review
+Skill: compiler diagnostics
+Inputs: An AnTT project or a single .antt file, plus the theorem or goal you care about.
+Delivery: A check report with the command, exit status, remaining diagnostics, and a proposed patch for approval.
+Access: Read access to the project and permission to run the antt checker. No credentials or production access.

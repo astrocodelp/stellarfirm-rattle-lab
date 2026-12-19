@@ -1,0 +1,257 @@
+diff --git a/antt/crates/antt-elab/src/artifact.rs b/antt/crates/antt-elab/src/artifact.rs
+index 49c11bc7a..1daf0e9f8 100644
+--- a/antt/crates/antt-elab/src/artifact.rs
++++ b/antt/crates/antt-elab/src/artifact.rs
+@@ -448,24 +448,59 @@ fn build_stamp() -> &'static (String, Option<String>) {
+     })
+ }
+ 
+-/// The running executable's build id, in hex: the linker's own hash of the file it wrote, kept in
+-/// a note inside the file ([`build_id_of`]). Read from the file the process was started from:
+-/// `/proc/self/exe` opens that file even after a rebuild has put another at its path. `Err`: why
+-/// there is none to read, and what to do about it.
++/// The running executable's build id, in hex: the GNU build id of an ELF file, or the `LC_UUID` of
++/// a Mach-O file ([`build_id_of`]). Read from the file the process was started from:
++/// `/proc/self/exe` opens that file even after a rebuild has put another at its path; where there
++/// is no `/proc`, the path of the running executable. `Err`: why there is none to read, and what
++/// to do about it.
+ fn linker_build_id() -> Result<String, String> {
+-    let mut exe = std::fs::File::open("/proc/self/exe").map_err(|e| {
+-        format!("it cannot open its own executable to read the build id (/proc/self/exe: {e}). antt finds its executable through /proc, as on Linux: on a system without it there is no cache")
+-    })?;
++    let mut exe = own_executable()?;
+     build_id_of(&mut exe).ok_or_else(|| {
+-        "its executable has no build id that antt can read, which is the one a linker writes into a 64-bit little-endian ELF file. antt's cargo build asks for one on Linux (crates/antt/build.rs); under another build system, pass -Wl,--build-id to the compiler driver that links".to_string()
++        "its executable has no build id that antt can read, which is the GNU build id a linker writes into a 64-bit little-endian ELF file or the LC_UUID it writes into a 64-bit little-endian Mach-O file. antt's cargo build asks for one on Linux (crates/antt/build.rs); under another build system, pass -Wl,--build-id to the compiler driver that links. On macOS, link with a UUID (the default), not -no_uuid; a universal file has one UUID per architecture and is not read".to_string()
+     })
+ }
+ 
++/// The running executable, for [`linker_build_id`]. `/proc/self/exe` opens the file the process
++/// was started from even after a rebuild has replaced its path; where there is no `/proc`, the
++/// path `current_exe` gives. The latter is read once, when the build stamp is first needed.
++fn own_executable() -> Result<std::fs::File, String> {
++    match std::fs::File::open("/proc/self/exe") {
++        Ok(file) => Ok(file),
++        Err(proc_error) => {
++            let path = std::env::current_exe().map_err(|e| {
++                format!("it cannot find its own executable to read the build id (/proc/self/exe: {proc_error}; current_exe: {e})")
++            })?;
++            std::fs::File::open(&path).map_err(|e| {
++                format!(
++                    "it cannot open its own executable to read the build id ({}: {e})",
++                    path.display()
++                )
++            })
++        }
++    }
++}
++
++/// The build id of a 64-bit little-endian ELF file (its GNU build id) or Mach-O file (its
++/// `LC_UUID`), in hex; `None` for any other file, for one linked without a build id, and for one
++/// whose headers do not hold together.
++fn build_id_of(file: &mut (impl std::io::Read + std::io::Seek)) -> Option<String> {
++    use std::io::SeekFrom;
++    let mut magic = [0u8; 4];
++    file.seek(SeekFrom::Start(0)).ok()?;
++    file.read_exact(&mut magic).ok()?;
++    file.seek(SeekFrom::Start(0)).ok()?;
++    match magic {
++        [0x7f, b'E', b'L', b'F'] => elf_build_id_of(file),
++        [0xcf, 0xfa, 0xed, 0xfe] => mach_o_build_id_of(file),
++        _ => None,
++    }
++}
++
+ /// The GNU build id of a 64-bit little-endian ELF file, in hex; `None` for any other file, for one
+ /// linked without a build id, and for one whose headers do not hold together. It is the note
+ /// named `GNU` of type 3 in a `PT_NOTE` segment. Three reads where the first such segment holds it:
+ /// the file header, the table of program headers, the segment.
+-fn build_id_of(file: &mut (impl std::io::Read + std::io::Seek)) -> Option<String> {
++fn elf_build_id_of(file: &mut (impl std::io::Read + std::io::Seek)) -> Option<String> {
+     use std::io::SeekFrom;
+     let u16_at =
+         |b: &[u8], at: usize| Some(u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?));
+@@ -517,6 +552,52 @@ fn build_id_of(file: &mut (impl std::io::Read + std::io::Seek)) -> Option<String
+     None
+ }
+ 
++/// The `LC_UUID` of a 64-bit little-endian Mach-O file, in hex; `None` for any other file, for one
++/// linked without a UUID, and for one whose load commands do not hold together. A universal file
++/// has one UUID per architecture, so it is not read here: the UUID of another architecture would
++/// not name the code that is running.
++fn mach_o_build_id_of(file: &mut (impl std::io::Read + std::io::Seek)) -> Option<String> {
++    use std::io::SeekFrom;
++    const LC_UUID: u32 = 0x1b;
++    let u32_at =
++        |b: &[u8], at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?));
++    let mut head = [0u8; 32];
++    file.seek(SeekFrom::Start(0)).ok()?;
++    file.read_exact(&mut head).ok()?;
++    if head[..4] != *b"\xcf\xfa\xed\xfe" {
++        return None;
++    }
++    let (ncmds, sizeofcmds) = (u32_at(&head, 16)? as usize, u32_at(&head, 20)? as usize);
++    // (a load command is at least 8 bytes; a file's commands are at most its size)
++    let file_len = file.seek(SeekFrom::End(0)).ok()?;
++    if sizeofcmds > 64 << 20 || sizeofcmds as u64 > file_len.saturating_sub(32) {
++        return None;
++    }
++    let mut cmds = vec![0u8; sizeofcmds];
++    file.seek(SeekFrom::Start(32)).ok()?;
++    file.read_exact(&mut cmds).ok()?;
++    let mut at = 0;
++    for _ in 0..ncmds {
++        let (cmd, size) = (u32_at(&cmds, at)?, u32_at(&cmds, at + 4)? as usize);
++        if size < 8 || size > cmds.len().checked_sub(at)? {
++            return None;
++        }
++        if cmd == LC_UUID {
++            if size != 24 {
++                return None;
++            }
++            return Some(hex_of(cmds.get(at + 8..at + 24)?));
++        }
++        at += size;
++    }
++    None
++}
++
++/// `bytes` in hex.
++fn hex_of(bytes: &[u8]) -> String {
++    bytes.iter().map(|b| format!("{b:02x}")).collect()
++}
++
+ /// The build id among `notes`. Each note has the lengths of its name and its contents and its type, four bytes each,
+ /// then the name and the contents, each followed by padding up to an offset that is a multiple of `to`.
+ fn build_id_among(notes: &[u8], to: usize) -> Option<String> {
+@@ -531,7 +612,7 @@ fn build_id_among(notes: &[u8], to: usize) -> Option<String> {
+         let contents = pad(name.checked_add(name_len)?)?;
+         let id = notes.get(contents..contents.checked_add(len)?)?;
+         if kind == NT_GNU_BUILD_ID && notes[name..name + name_len] == *b"GNU\0" && !id.is_empty() {
+-            return Some(id.iter().map(|b| format!("{b:02x}")).collect());
++            return Some(hex_of(id));
+         }
+         p = pad(contents + len)?;
+     }
+@@ -6488,10 +6569,60 @@ mod header_tests {
+         assert_eq!(read(b"#!/bin/sh\n".to_vec()), None);
+     }
+ 
++    /// The build id of a 64-bit little-endian Mach-O file is the contents of its `LC_UUID` load
++    /// command, wherever among the load commands it stands; a file with none, or whose load
++    /// commands do not hold together, gives none.
++    #[test]
++    fn a_build_id_is_read_from_a_mach_o_uuid_and_from_nothing_else() {
++        let uuid: [u8; 16] = [
++            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd,
++            0xee, 0xff,
++        ];
++        // a file header, then each (command, body); a command's header is 8 bytes
++        let file = |commands: &[(u32, &[u8])]| -> Vec<u8> {
++            let sizeofcmds: usize = commands.iter().map(|(_, body)| 8 + body.len()).sum();
++            let mut f = vec![0u8; 32];
++            f[..4].copy_from_slice(b"\xcf\xfa\xed\xfe");
++            f[16..20].copy_from_slice(&(commands.len() as u32).to_le_bytes());
++            f[20..24].copy_from_slice(&(sizeofcmds as u32).to_le_bytes());
++            for (cmd, body) in commands {
++                f.extend(cmd.to_le_bytes());
++                f.extend(((8 + body.len()) as u32).to_le_bytes());
++                f.extend(*body);
++            }
++            f
++        };
++        let read = |bytes: Vec<u8>| build_id_of(&mut std::io::Cursor::new(bytes));
++        let segment = [0u8; 64];
++        let signature = [0u8; 8];
++        // after another load command, and before one
++        let with_uuid = file(&[(0x19, &segment), (0x1b, &uuid), (0x1d, &signature)]);
++        assert_eq!(
++            read(with_uuid.clone()).as_deref(),
++            Some("00112233445566778899aabbccddeeff")
++        );
++        // no UUID, another command with a UUID's body, a 32-bit file
++        assert_eq!(read(file(&[(0x19, &segment), (0x1d, &uuid)])), None);
++        let mut other_magic = with_uuid.clone();
++        other_magic[..4].copy_from_slice(b"\xce\xfa\xed\xfe");
++        assert_eq!(read(other_magic), None);
++        // a command size that ends before its header, or past the commands, and a cut file
++        let mut short = with_uuid.clone();
++        let second = 32 + 8 + segment.len();
++        short[second + 4..second + 8].copy_from_slice(&4u32.to_le_bytes());
++        assert_eq!(read(short), None);
++        let mut long = with_uuid.clone();
++        long[second + 4..second + 8].copy_from_slice(&u32::MAX.to_le_bytes());
++        assert_eq!(read(long), None);
++        for cut in [0, 4, 31, 32, with_uuid.len() - 1] {
++            assert_eq!(read(with_uuid[..cut].to_vec()), None, "{cut}");
++        }
++    }
++
+     /// The build's stamp joins a hash of the sources with the executable's build id, and
+     /// the hash covers this crate and the workspace crates it depends on, as `build.rs` reads
+     /// them off the manifests: a new one changes this list, to be renewed knowingly.
+-    #[cfg(target_os = "linux")]
++    #[cfg(any(target_os = "linux", target_os = "macos"))]
+     #[test]
+     fn the_build_stamp_names_sources_and_executable() {
+         let (stamp, unidentified) = build_stamp();
+diff --git a/antt/crates/antt/build.rs b/antt/crates/antt/build.rs
+index b98235a41..0df815b06 100644
+--- a/antt/crates/antt/build.rs
++++ b/antt/crates/antt/build.rs
+@@ -2,8 +2,9 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Asks the linker for a build id in the `antt` executable on Linux: the cache tells builds apart
+-//! by it (`antt_elab::artifact::kernel_id`). Most C
+-//! compiler drivers ask for one by default; this makes it a property of the tree.
++//! by it (`antt_elab::artifact::kernel_id`). Most C compiler drivers ask for one by default; this
++//! makes it a property of the tree. On macOS the linker writes an `LC_UUID` by default, which the
++//! cache reads instead.
+ //!
+ //! Also refuses a release build under another workspace's profile.
+ 
+diff --git a/antt/docs/packaging.md b/antt/docs/packaging.md
+index e5a485176..342ee751e 100644
+--- a/antt/docs/packaging.md
++++ b/antt/docs/packaging.md
+@@ -524,7 +524,7 @@ In `tests::modules::one_artifact_per_module_across_library_sessions` the session
+ `antt check DIR` takes a project's libraries dependencies first (`Project::check_order`), and the per-library summary lines come out in that order. (DIR may be the source root of one library: the project file is looked for as a file's is (§2.2), that library's modules are the roots, and of the other libraries what they reach is checked.) All the libraries are checked in one session (`session::check_project`): a module is visited, judged, loaded or elaborated once, however many of the libraries reach it. What is reported for a library is its own modules and those of other libraries that they reach. A file that changes while a run goes on is seen in one state by the whole run.
+ 
+ **Loading.**
+-Before elaborating an IMPORTED module, `antt check FILE` looks for its artifact (and so do `antt nf` and `antt type`, which check FILE before they answer, and `antt info` and the language server, which trust what they load as `antt check` does), and `antt check DIR` does the same for EVERY module of the project and of its dependencies; it is used iff the file still matches its `--@ digest` line (else it was damaged after writing and counts as absent — elaborated, and written afresh; of a module that stands as judged, the file is not opened, and only its length is looked at: damage that keeps the length is neither seen nor healed until the module is next visited), the kernel id is this binary's (the artifact format, the crate version and the build's stamp; the stamp is a hash of the sources the elaborator was compiled from, computed by `crates/antt-elab/build.rs` — `src/`, `prelude/`, `build.rs` and `Cargo.toml` of that crate and of every crate of AnTT's that it depends on (by the manifests), the workspace's `Cargo.toml` and `Cargo.lock` (if they lie beside `crates/`; each manifest without its comment lines and the tables for the Bazel build), the compiler's `rustc -vV`, and the profile, target, flags, cfgs and features cargo tells a build script (and, when the script runs under them, any `CARGO_PROFILE_*` variables of its environment); under Bazel a rule hashes the sources and the compiler's name alone, and the build id tells the rest apart — joined with the LINKER'S BUILD ID of the running executable, the linker's own hash of the file it wrote; what the recognition rests on: that the build id is a hash of the whole linked file, as a linker makes it unless told to write a fixed value, so that no two programs with different code or data share one; and that nothing changed the file after the linker wrote it; every copy of one executable is the same build, on any machine and at any date; a process that finds no build id in its own executable gets a stamp of its own that no other process shares, and the `antt` command then runs without the cache and says so), the source hash is the current source's, the module and library lines are the module's qualified name and library ("Names" above), each module on its `import` and `saw` lines has an artifact that this run wrote or found valid (were that asked of the `import` lines alone, a module that names another by whole paths alone would keep its file above a module that has none, where a run over an empty cache writes none), (format 27) each `--@ stands` line holds: it lists, by the places of their `import` and `saw` lines, the modules whose numbers one group's elaboration went by where conversion chose which of two definitions to unfold, least first, and their numbers must still rise in that order (the order of two definitions of ONE other module is among the file's reads, owned by that module, and is held to the places that the module's file shows: format 28), (format 40) each `--@ written` line holds: an item that the display wrote where its whole name would stand is still written so, which hangs on the library's `mounts`, on `mod` lines and on what imports what below, (of a file in the cache's own directory) the module still reaches each module of its own library on the file's `saw` lines, since a step above finds those by the imports alone, AND two tests hold, which every run makes of every kept file (format 35) — so a change in anything that the module's elaboration is recorded as having looked at is SEEN, with no timestamps, and a change in anything else is not asked about. The two tests: EVERY table that this module's scope check WENT THROUGH, an import's as this module may see it or one that such a table leads into, still hashes as this artifact's line for its module recorded (what it asked of a table by name is among its reads: "The table and its marks", above); and the artifact carries EVERY read the module's declaration groups made of other modules' items, with what its import lines asked of other modules' tables and found inside their items (`--@ reads complete`, written only when the session recorded them all), and none of those reads reads differently now, whichever library's session recorded them ("Names" above), (`crate::incr::first_stale_read`, the per-declaration reuse rule's own validity test — scope reads by interface-record hash, kernel interface and body reads by the kernel's hashes —, run against the session, whose imports are admitted by then; a run that may leave modules unopened holds the reads to their owners' files where it can: "Judged apart", below).
++Before elaborating an IMPORTED module, `antt check FILE` looks for its artifact (and so do `antt nf` and `antt type`, which check FILE before they answer, and `antt info` and the language server, which trust what they load as `antt check` does), and `antt check DIR` does the same for EVERY module of the project and of its dependencies; it is used iff the file still matches its `--@ digest` line (else it was damaged after writing and counts as absent — elaborated, and written afresh; of a module that stands as judged, the file is not opened, and only its length is looked at: damage that keeps the length is neither seen nor healed until the module is next visited), the kernel id is this binary's (the artifact format, the crate version and the build's stamp; the stamp is a hash of the sources the elaborator was compiled from, computed by `crates/antt-elab/build.rs` — `src/`, `prelude/`, `build.rs` and `Cargo.toml` of that crate and of every crate of AnTT's that it depends on (by the manifests), the workspace's `Cargo.toml` and `Cargo.lock` (if they lie beside `crates/`; each manifest without its comment lines and the tables for the Bazel build), the compiler's `rustc -vV`, and the profile, target, flags, cfgs and features cargo tells a build script (and, when the script runs under them, any `CARGO_PROFILE_*` variables of its environment); under Bazel a rule hashes the sources and the compiler's name alone, and the build id tells the rest apart — joined with the LINKER'S BUILD ID of the running executable: the GNU build id a linker writes into an ELF file, or the LC_UUID it writes into a Mach-O file; what the recognition rests on: that the build id names the linked image (for ELF, a hash of the whole file unless the linker was told to write a fixed value; for Mach-O, the UUID the linker assigned), so that no two programs with different code or data share one; and that nothing changed the file after the linker wrote it; every copy of one executable is the same build, on any machine and at any date; a process that finds no build id in its own executable gets a stamp of its own that no other process shares, and the `antt` command then runs without the cache and says so), the source hash is the current source's, the module and library lines are the module's qualified name and library ("Names" above), each module on its `import` and `saw` lines has an artifact that this run wrote or found valid (were that asked of the `import` lines alone, a module that names another by whole paths alone would keep its file above a module that has none, where a run over an empty cache writes none), (format 27) each `--@ stands` line holds: it lists, by the places of their `import` and `saw` lines, the modules whose numbers one group's elaboration went by where conversion chose which of two definitions to unfold, least first, and their numbers must still rise in that order (the order of two definitions of ONE other module is among the file's reads, owned by that module, and is held to the places that the module's file shows: format 28), (format 40) each `--@ written` line holds: an item that the display wrote where its whole name would stand is still written so, which hangs on the library's `mounts`, on `mod` lines and on what imports what below, (of a file in the cache's own directory) the module still reaches each module of its own library on the file's `saw` lines, since a step above finds those by the imports alone, AND two tests hold, which every run makes of every kept file (format 35) — so a change in anything that the module's elaboration is recorded as having looked at is SEEN, with no timestamps, and a change in anything else is not asked about. The two tests: EVERY table that this module's scope check WENT THROUGH, an import's as this module may see it or one that such a table leads into, still hashes as this artifact's line for its module recorded (what it asked of a table by name is among its reads: "The table and its marks", above); and the artifact carries EVERY read the module's declaration groups made of other modules' items, with what its import lines asked of other modules' tables and found inside their items (`--@ reads complete`, written only when the session recorded them all), and none of those reads reads differently now, whichever library's session recorded them ("Names" above), (`crate::incr::first_stale_read`, the per-declaration reuse rule's own validity test — scope reads by interface-record hash, kernel interface and body reads by the kernel's hashes —, run against the session, whose imports are admitted by then; a run that may leave modules unopened holds the reads to their owners' files where it can: "Judged apart", below).
+ (Format 80: each `--@ passes` line says whether its row denotes an item or a module, since a definition and a child of its module may have one whole name.)
+ (Format 86: a segment of a name that AnTT made begins with `@`.)
+ That is the per-declaration rule lifted to the module: what re-elaborating it would produce is what the artifact holds — so it is loaded, and its file keeps every byte. There is one exception: where the module reaches other libraries than the file's `--@ reaches` line says, that line, the seal and the two checksums are rewritten in place (`artifact::refreshed`), so that the next run can judge the file apart from the session. Either way the file is what a fresh run would write (the incremental oracle holds it to that byte for byte where a directory is checked). So a file's bytes follow from the module's text, from what its check read, from the names and import lines of the modules below, from the run's limits and from the build (and, where it has a `--@ written` line, from its library's `mounts` and the `mod` lines above what it reaches), and they do not move with every edit to a module that it looked at (format 35).
+@@ -552,14 +552,14 @@ It lowers no risk: it puts to use a known weakness.
+ A host is a program that links AnTT's elaborator as a library. Most hosts fill modules through a plug-in.
+ A host with a resolver of its own has it say `Modules::names_are_fixed`, or a check with a cache is refused; so is one over two libraries of one name.
+ 
+-*The promise.* AnTT uses a checked file, a part of one (`--@ part`), or a record pack from the cache folder only if the file's `--@ kernel` line is the running program's own. That line holds the program's build id, which AnTT reads from the executable's build-id note. AnTT promises hosts that this stays so. If AnTT ever stops using the build id, hosts are told beforehand, and get another check that notices a change of the host's code as surely.
++*The promise.* AnTT uses a checked file, a part of one (`--@ part`), or a record pack from the cache folder only if the file's `--@ kernel` line is the running program's own. That line holds the program's build id, which AnTT reads from the executable's GNU build-id note (ELF) or `LC_UUID` load command (Mach-O). AnTT promises hosts that this stays so. If AnTT ever stops using the build id, hosts are told beforehand, and get another check that notices a change of the host's code as surely.
+ 
+ *What follows, if the conditions below hold.* A host whose code changes is linked again and gets another id. It then uses no checked file, part or cache-folder pack that the earlier program wrote. So it may leave its own code out of `PluginModule::identity`.
+ How far this was checked: every place that reads such bytes was read, for one commit alone, and the `antt` command was run with a changed id. It was also run on a host's own driver, by that host's account: a driver with a changed filler used none of the files that the unedited driver had left; the same driver with the other's id written into its note used them, and showed a stale pass.
+ 
+ *The conditions.*
+-- **The linker computes the id from what it links.** `readelf -n PROGRAM` shows one build id (40 hex digits for `sha1`), and editing one line of the host's code changes it. Run with `bfd` and `gold`; argued for `lld` and `mold`. A program with no build-id note gets no cache at all.
+-- **No `--build-id=0x…` on the program's link line.** If a link line has several `--build-id` flags, the last one wins (run). A program that fixes its id on purpose keeps to the paragraph above: its own cache folder, and no verdict that others rely on.
++- **The linker writes an id for what it links.** On ELF, `readelf -n PROGRAM` shows one build id (40 hex digits for `sha1`), and editing one line of the host's code changes it. Run with `bfd` and `gold`; argued for `lld` and `mold`. A program with no build-id note gets no cache at all. On Mach-O, `dwarfdump --uuid PROGRAM` shows the `LC_UUID`; Apple's linker writes one by default, and a link with `-no_uuid` gets no cache. A universal file has one UUID per architecture, so AnTT does not read it and it gets no cache.
++- **On ELF, no `--build-id=0x…` on the program's link line.** If a link line has several `--build-id` flags, the last one wins (run). A program that fixes its id on purpose keeps to the paragraph above: its own cache folder, and no verdict that others rely on.
+ - **The code that fills modules is in the executable itself.** A shared library is outside the id. `readelf -d PROGRAM` lists none of the host's own, and the host opens none at run time (`dlopen`).
+ - **Nothing rewrites the executable's code after the link, and the program is started directly**, not through the dynamic loader.
+ - **With `gold`, no linked object has a build-id note of its own.** AnTT reads the first note, and that one stays the same from program to program (run; `bfd` drops such a note).
+diff --git a/antt/docs/what-accepted-says.md b/antt/docs/what-accepted-says.md
+index 03eb66aba..a4d0909df 100644
+--- a/antt/docs/what-accepted-says.md
++++ b/antt/docs/what-accepted-says.md
+@@ -11,7 +11,7 @@ The yes also rests on the code that hands the terms over (`door` in antt-text, `
+ **`antt check` trusts its cache; `antt check --no-cache` checks everything** (forged or corrupted `oantt` files are not a concern; some of the ways to a false statement, below, stay open under it too).
+ `antt check` keeps a cache of checked-module artifacts (`$ANTT_CACHE_DIR` if it is an absolute path, else `$XDG_CACHE_HOME/antt`, else `~/.cache/antt`; `docs/packaging.md` §4.3a): a module whose source, imports and checking build are unchanged is loaded from its artifact instead of being elaborated again (as far as its items are needed: one that nothing needs is left unopened), and within the file being checked, or a module that did change, every declaration group whose own text, the meaning of every name in it, and everything it read are unchanged is, as a rule, installed from its record instead of being elaborated again. So a declaration inserted above others re-elaborates only the groups whose names it captures — and, if it is a data type, those whose check printed a constructor spelled like one of its own; if it is an instance, the later groups that look one up; if it is a `mod _` block, the members of the later blocks and what names them. `antt check`'s summary line says how many groups were installed. `antt nf`, `antt type` and `antt print FILE` check the file the same way before they answer, over the same cache, and take the same `--no-cache`. `antt info` (which takes `--no-cache`) and the language server load a file's imports from it too. The server, and `antt info` at a place, also install from their records the file's declarations that are not edited or asked about. Any number of antt processes may use one cache directory at the same time, so parallel checks, and agents working side by side, share it and need no setting for it. Every file in it that holds results is written whole under a temporary name and renamed into place, and whatever a run uses of it is first checked against a checksum (a checked file has one for its head and one for the whole). In one state of the sources, the worst that two checks of one module at once can cost is that the declaration records one of them has just made are overwritten by the other's, and those declarations are elaborated once more by a later check. All of this holds between containers that mount the same directory too, on a file system that has an exclusive create and an atomic rename (any local one, and NFS; `docs/packaging.md` §4.3a "Writing"): the operating system lets a writer create its temporary file only under a name that no file has yet, so no two writers ever write into the same one. Processes save each other work only when they run the same antt executable: an entry carries its build's stamp, which includes the linker's build id of the executable (so copies of one executable count as one), and a module's file names do not depend on the build. Two different executables over one directory are safe but save nothing: each ignores what the other wrote and replaces it with its own wherever it has something to cache, so each redoes its work after the other has run. Give each its own directory with `$ANTT_CACHE_DIR`. Do not copy the directory to give each process of one executable its own: a copy gains nothing and costs its size.
+ The kernel items so loaded or installed are admitted ON TRUST, on the verdicts that the artifact or record holds: this run's kernel does not check them again, and only what changed is checked.
+-What that adds to the trusted base, stated so an audit can conclude small rather than large: the INTEGRITY OF THE CACHE DIRECTORY — its module artifacts and its record packs alike — antt-bytes, antt-formats, antt-text's binary writer and reader of kernel items (`crates/antt-text/src/binary.rs`), its hashes of them (`digest.rs`, with antt-bytes' `hash.rs`), all outside the kernel, and the record of what each check read, with antt-elab's rules for what may then be skipped — a verdict then rests on this build having admitted those items at an earlier run ("this build" is recognized by a stamp printed as `antt.kernel_build` by `antt report`: a hash of the sources the elaborator was compiled from — its crate and the workspace crates it depends on, `Cargo.lock` where it lies beside `crates/`, the compiler's version and the build's settings, computed by `crates/antt-elab/build.rs` — joined with the running executable's build id, the linker's own hash of the file it wrote; a cache entry that carries another stamp — one written by an executable that differs in any byte the linker hashed — is never used; the limits of that recognition are in `docs/packaging.md` §4.3a), on nobody but AnTT having written that directory (an artifact's or record pack's integrity line detects damage, not authorship: a file someone else rewrote with a matching digest line is believed as written; signing is not built, and would help only where whoever can write the directory cannot use the key: `docs/parallelism.md`, "Signed object files"), and on the artifact's bytes decoding to the items that were checked, which the writer verifies once, before it caches them: nothing enters the cache that this build's reader does not give back as the checked items, node for node (`docs/packaging.md` §4.3a "The writer's read-back", which lists what stays believed) (a load runs only the kernel's scope pass on what it reads and types nothing, so a cache file that is wrong can end a later check with an internal error instead of a verdict). `antt print X.oantt` lists a cache file's contents for a reader.
++What that adds to the trusted base, stated so an audit can conclude small rather than large: the INTEGRITY OF THE CACHE DIRECTORY — its module artifacts and its record packs alike — antt-bytes, antt-formats, antt-text's binary writer and reader of kernel items (`crates/antt-text/src/binary.rs`), its hashes of them (`digest.rs`, with antt-bytes' `hash.rs`), all outside the kernel, and the record of what each check read, with antt-elab's rules for what may then be skipped — a verdict then rests on this build having admitted those items at an earlier run ("this build" is recognized by a stamp printed as `antt.kernel_build` by `antt report`: a hash of the sources the elaborator was compiled from — its crate and the workspace crates it depends on, `Cargo.lock` where it lies beside `crates/`, the compiler's version and the build's settings, computed by `crates/antt-elab/build.rs` — joined with the running executable's build id (the GNU build-id note of an ELF file, the LC_UUID of a Mach-O file); a cache entry that carries another stamp — one written by a different link of the executable — is never used; the limits of that recognition are in `docs/packaging.md` §4.3a), on nobody but AnTT having written that directory (an artifact's or record pack's integrity line detects damage, not authorship: a file someone else rewrote with a matching digest line is believed as written; signing is not built, and would help only where whoever can write the directory cannot use the key: `docs/parallelism.md`, "Signed object files"), and on the artifact's bytes decoding to the items that were checked, which the writer verifies once, before it caches them: nothing enters the cache that this build's reader does not give back as the checked items, node for node (`docs/packaging.md` §4.3a "The writer's read-back", which lists what stays believed) (a load runs only the kernel's scope pass on what it reads and types nothing, so a cache file that is wrong can end a later check with an internal error instead of a verdict). `antt print X.oantt` lists a cache file's contents for a reader.
+ Under `antt check DIR` the project's own unchanged modules are trusted like its imports, so a warm directory check runs no kernel check but of the built-in modules.
+ Most of those are loaded from the cache too (`records/built-in`): the kernel checks their items, and that the items and their names are what the built-in texts gave rests on the directory's integrity; the report names them, and is then not `clean`.
+ The trust also covers the unchanged declaration groups installed from the cache's per-declaration records (`docs/packaging.md` "Record packs") of every module ELABORATED in the run — the checked file itself, and any import or project module whose artifact was not valid this run: their kernel items are admitted on trust too, so the record packs are in the trusted base beside the module artifacts. `antt check --no-cache` elaborates and checks everything from source and rests on nothing on disk; for a hand-over or an audit, run `antt-core` too. (`--no-cache` elaborates the imports from source, so it costs more.) `antt check DIR` checks all of a project's libraries in one session, so over an empty cache directory it takes nothing on trust. (A host that checks them one by one loads an earlier library's modules from the files that it has just written, on trust.) What was taken on trust is always said (but `antt interface` says nothing): `antt check DIR` says per module, and it and `antt check FILE` in total, how many kernel items were admitted on trust, or left unopened, rather than checked (of its own file `antt check FILE` counts declaration groups), and `antt report` marks each imported module `kernel_checked` false when any of its items entered on trust (loaded whole, or some groups installed), and each of the file's own installed declarations likewise; its `trust` object names every module whose elaboration came from the cache and reads `"clean": false` while there is one. A loaded module's NOTES (remarks that are not errors; an artifact keeps its module's, so that a run that loads the module still shows and reports them; `antt check FILE` only counts an import's) are the cache's word wherever a cache is in use: they decide what AnTT prints and reports of that module's notes, and nothing it admits; so a gate that fails on a note of `"kind": "internal"` rests, for loaded modules, on the cache directory.

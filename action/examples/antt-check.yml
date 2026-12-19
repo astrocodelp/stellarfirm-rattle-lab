@@ -1,0 +1,32 @@
+name: AnTT check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  antt-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Check out AnTT source
+        run: git clone --depth 1 https://github.com/anthropics/rattle.git "$RUNNER_TEMP/rattle"
+
+      - name: Build AnTT
+        working-directory: ${{ runner.temp }}/rattle
+        run: cargo build --release -p antt
+
+      - name: Check AnTT proofs
+        uses: ./action
+        with:
+          project: .
+          antt-path: ${{ runner.temp }}/rattle/target/release/antt
+          allow-holes: false
+          no-cache: false
+          jobs: 2
+          cache: true
+          cache-key-prefix: antt
+          working-directory: .

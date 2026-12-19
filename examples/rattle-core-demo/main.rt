@@ -1,0 +1,9 @@
+fn main() -> u8 {
+    let mut sum = 0u8;
+    let mut i = 1u8;
+    while i <= 10u8 {
+        sum += i;
+        i += 1u8;
+    }
+    sum
+}

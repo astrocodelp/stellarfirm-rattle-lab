@@ -1,0 +1,6 @@
+{
+  "id": "tree-mirror",
+  "title": "Binary tree mirror: involution and size preservation",
+  "difficulty": "hard",
+  "prompt": "In src/Lib.antt, replace the two named holes ?mirror_mirror_proof and ?size_mirror_proof with proofs. Show that mirroring a tree twice gives back the original tree, and that mirroring preserves the size of a tree. Do not change the Tree type, mirror, size, or the theorem statements. You may add imports. The project enables the nat native extension, so omega may be used for native Nat arithmetic. The finished file must pass `antt check` with no holes."
+}

@@ -1,0 +1,29 @@
+macOS arm64, Rust nightly-2026-08-15 (rustc 1.99.0-nightly d453bdd8f)
+
+$ cargo test -p antt-elab build_
+test result: ok. 5 passed; 0 failed
+
+$ cargo clippy -p antt-elab --all-targets -- -D warnings
+Finished dev profile, no warnings
+
+$ cargo test -p antt --test cli_print_json
+test result: ok. 11 passed; 0 failed
+
+$ cargo test -p antt --test cli_dir_cache
+test result: ok. 24 passed; 0 failed
+
+$ ./target/release/antt --version
+antt 0.0.0 (build src-a9da05ba6ffb2d330ef1d380d4e8a769ed6dacea24403c9670f29358c64c7b20.bid-a68e9186b8c636f9bc34201968698cb2)
+
+Cold check:
+97 declaration(s) admitted, 0 rejected, 0 with holes; nothing from the cache (35 imported module(s) elaborated)
+
+Warm check:
+97 declaration(s) admitted, 0 rejected, 0 with holes; from the cache ON TRUST, neither elaborated nor checked again (--no-cache checks everything): 35 of 35 imported module(s) whole (3604 kernel item(s)), 98 of 98 declaration group(s) of this file
+
+Rattle reference compiler demo:
+- Program: examples/rattle-core-demo/main.rt
+- Compiler path: rattle/reference/stage0/stage0.sh --unproved
+- Libraries: core only
+- Output: x86-64 Linux ELF, 104 KB
+- Run: Ubuntu 24.04 container, exit status 55

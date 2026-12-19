@@ -1,0 +1,6 @@
+{
+  "id": "list-length-append",
+  "title": "List length distributes over append",
+  "difficulty": "medium",
+  "prompt": "In src/Lib.antt, replace the named hole ?length_append_proof with a proof that length (append xs ys) = length xs + length ys. The List type and its append/length functions are defined in the file; lengths are unary std.Nat numbers. Do not change the definitions or the theorem statement. You may add imports (std.Nat contains useful lemmas about +). The finished file must pass `antt check` with no holes."
+}

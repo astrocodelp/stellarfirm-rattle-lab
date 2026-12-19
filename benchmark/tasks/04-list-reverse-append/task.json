@@ -1,0 +1,6 @@
+{
+  "id": "list-reverse-append",
+  "title": "List reverse distributes over append",
+  "difficulty": "hard",
+  "prompt": "In src/Lib.antt, replace the three named holes ?append_nil_proof, ?append_assoc_proof, and ?reverse_append_proof with proofs. First prove append-nil and append-assoc by induction, then use them to prove reverse-append: reverse (append xs ys) = append (reverse ys) (reverse xs). Do not change the List type, append, reverse, or any theorem statement. You may add imports. The finished file must pass `antt check` with no holes."
+}

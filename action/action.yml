@@ -1,0 +1,96 @@
+name: 'AnTT Check'
+description: 'Run antt check on an AnTT project, with optional caching of ~/.cache/antt.'
+author: 'StellarFirm'
+branding:
+  icon: 'check-circle'
+  color: 'blue'
+
+inputs:
+  project:
+    description: 'AnTT project file or directory to check, relative to working-directory.'
+    required: false
+    default: '.'
+  antt-path:
+    description: 'Path to the antt executable, or a command name on PATH. Relative paths are resolved from the workspace, not working-directory.'
+    required: false
+    default: 'antt'
+  allow-holes:
+    description: 'Allow named holes while developing a proof (--allow-holes).'
+    required: false
+    default: 'false'
+  no-cache:
+    description: 'Check every declaration from source instead of using AnTT''s cache (--no-cache).'
+    required: false
+    default: 'false'
+  step-limit:
+    description: 'Per-declaration step limit, for example 50000000 (--step-limit).'
+    required: false
+    default: ''
+  memory-limit:
+    description: 'Value memory limit, for example 8GiB (--memory-limit).'
+    required: false
+    default: ''
+  jobs:
+    description: 'Number of parallel checking jobs (-j).'
+    required: false
+    default: ''
+  cache:
+    description: 'Restore and save ~/.cache/antt with actions/cache.'
+    required: false
+    default: 'true'
+  cache-key-prefix:
+    description: 'Prefix for the actions/cache key.'
+    required: false
+    default: 'antt'
+  working-directory:
+    description: 'Directory in which to run antt check.'
+    required: false
+    default: '.'
+
+outputs:
+  cache-hit:
+    description: 'Whether ~/.cache/antt was restored exactly (empty when cache is false).'
+    value: ${{ steps.antt-cache.outputs.cache-hit }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Validate AnTT inputs
+      shell: bash
+      env:
+        ANTT_PROJECT: ${{ inputs.project }}
+        ANTT_PATH: ${{ inputs.antt-path }}
+        ANTT_ALLOW_HOLES: ${{ inputs.allow-holes }}
+        ANTT_NO_CACHE: ${{ inputs.no-cache }}
+        ANTT_STEP_LIMIT: ${{ inputs.step-limit }}
+        ANTT_MEMORY_LIMIT: ${{ inputs.memory-limit }}
+        ANTT_JOBS: ${{ inputs.jobs }}
+        ANTT_CACHE: ${{ inputs.cache }}
+        ANTT_CACHE_KEY_PREFIX: ${{ inputs.cache-key-prefix }}
+        ANTT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: ${{ github.action_path }}/check.sh --validate-only
+
+    - name: Restore AnTT cache
+      id: antt-cache
+      if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/antt
+        key: ${{ inputs.cache-key-prefix }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.antt') }}
+        restore-keys: |
+          ${{ inputs.cache-key-prefix }}-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Run antt check
+      shell: bash
+      env:
+        ANTT_PROJECT: ${{ inputs.project }}
+        ANTT_PATH: ${{ inputs.antt-path }}
+        ANTT_ALLOW_HOLES: ${{ inputs.allow-holes }}
+        ANTT_NO_CACHE: ${{ inputs.no-cache }}
+        ANTT_STEP_LIMIT: ${{ inputs.step-limit }}
+        ANTT_MEMORY_LIMIT: ${{ inputs.memory-limit }}
+        ANTT_JOBS: ${{ inputs.jobs }}
+        ANTT_CACHE: ${{ inputs.cache }}
+        ANTT_CACHE_KEY_PREFIX: ${{ inputs.cache-key-prefix }}
+        ANTT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: ${{ github.action_path }}/check.sh

@@ -1,0 +1,20 @@
+from std.Nat use ℕ, zero, suc, ◌+◌
+from std.Path use refl, ◌≡◌
+
+-- A polymorphic list type, local to this task.
+data List {ℓ} (A : Type ℓ) : Type ℓ where
+  nil : List A
+  cons : A → List A → List A
+
+append {ℓ} : {A : Type ℓ} → List A → List A → List A
+append nil ys = ys
+append (cons x xs) ys = cons x (append xs ys)
+
+length {ℓ} : {A : Type ℓ} → List A → ℕ
+length nil = zero
+length (cons x xs) = suc (length xs)
+
+-- Goal: length is additive over append.
+length-append {ℓ} : {A : Type ℓ} (xs ys : List A) → length (append xs ys) ≡ length xs + length ys
+unfolding append length
+length-append xs ys = ?length_append_proof

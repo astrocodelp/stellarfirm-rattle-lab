@@ -1,0 +1,26 @@
+from std.Path use refl, sym, ◌≡◌, ap, ◌∙◌
+
+-- A unary natural number type, local to this task.
+data Nat : Type 0 where
+  zero : Nat
+  suc : Nat → Nat
+
+-- Addition recurses on its second argument.
+add : Nat → Nat → Nat
+add n zero = n
+add n (suc m) = suc (add n m)
+
+-- Helper 1: zero is a left identity.
+zero-add : (n : Nat) → add zero n ≡ n
+unfolding add
+zero-add n = ?zero_add_proof
+
+-- Helper 2: successor can be moved out of the first argument.
+suc-add : (n m : Nat) → add (suc n) m ≡ suc (add n m)
+unfolding add
+suc-add n m = ?suc_add_proof
+
+-- Main goal: addition is commutative.
+add-comm : (n m : Nat) → add n m ≡ add m n
+unfolding add
+add-comm n m = ?add_comm_proof

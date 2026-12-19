@@ -1,0 +1,6 @@
+{"version":3,"term":{"cols":92,"rows":16},"idle_time_limit":1.0}
+[0.045, "o", "$ antt check docs/primer/src/Snippets.antt\r\n"]
+[0.111, "o", "docs/primer/src/Snippets.antt: 97 declaration(s) admitted, 0 rejected, 0 with holes; from the cache ON TRUST, neither elaborated nor checked again (--no-cache checks everything): 35 of 35 imported module(s) whole (3604 kernel item(s)), 98 of 98 declaration group(s) of this file\r\n"]
+[1.008, "o", "\r\n$ ./run-binary.sh\r\n"]
+[0.491, "o", "Rattle program exit status: 55\r\n"]
+[2.195, "x", "0"]

@@ -1,0 +1,16 @@
+from std.Path use refl, ◌≡◌
+
+-- A unary natural number type, local to this task.
+data Nat : Type 0 where
+  zero : Nat
+  suc : Nat → Nat
+
+-- Addition recurses on its second argument.
+add : Nat → Nat → Nat
+add n zero = n
+add n (suc m) = suc (add n m)
+
+-- Goal: adding zero on the right is the identity.
+add-zero : (n : Nat) → add n zero ≡ n
+unfolding add
+add-zero n = ?add_zero_proof

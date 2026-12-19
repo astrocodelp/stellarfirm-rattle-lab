@@ -1,0 +1,27 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from std.Path use refl, ◌≡◌
+
+-- A polymorphic binary tree, local to this task.
+data Tree {ℓ} (A : Type ℓ) : Type ℓ where
+  leaf : Tree A
+  node : Tree A → A → Tree A → Tree A
+
+mirror {ℓ} : {A : Type ℓ} → Tree A → Tree A
+mirror leaf = leaf
+mirror (node l x r) = node (mirror r) x (mirror l)
+
+size {ℓ} : {A : Type ℓ} → Tree A → ℕ
+size leaf = zero
+size (node l x r) = suc (size l + size r)
+
+-- Goal 1: mirror is its own inverse.
+mirror-mirror {ℓ} : {A : Type ℓ} (t : Tree A) → mirror (mirror t) ≡ t
+unfolding mirror
+mirror-mirror leaf = refl
+mirror-mirror (node l x r) = rw (mirror-mirror l, mirror-mirror r) refl
+
+-- Goal 2: mirror preserves size.
+size-mirror {ℓ} : {A : Type ℓ} (t : Tree A) → size (mirror t) ≡ size t
+unfolding mirror size
+size-mirror leaf = refl
+size-mirror (node l x r) = omega (size-mirror l, size-mirror r)

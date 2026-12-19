@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "antt": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/stellarfirm-rattle-lab/packages/antt-mcp/dist/index.js"
+      ],
+      "env": {
+        "ANTT_BIN": "/absolute/path/to/antt",
+        "ANTT_WORKSPACE_ROOT": "/absolute/path/to/the/project"
+      }
+    }
+  }
+}

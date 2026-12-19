@@ -1,0 +1,2 @@
+core @RATTLE_HOME@/rattle/library/core/src/lib.rt
+app @DEMO_DIR@/main.rt core

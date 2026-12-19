@@ -1,0 +1,6 @@
+{
+  "id": "nat-add-zero",
+  "title": "Nat addition: right identity",
+  "difficulty": "easy",
+  "prompt": "In src/Lib.antt, replace the named hole ?add_zero_proof with a proof of add-zero. Do not change the Nat type, the add definition, or the theorem statement. You may add imports if needed. The finished file must pass `antt check` with no holes."
+}

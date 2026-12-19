@@ -1,0 +1,32 @@
+from std.Path use refl, sym, ◌≡◌, ap, ◌∙◌
+
+-- A polymorphic list type, local to this task.
+data List {ℓ} (A : Type ℓ) : Type ℓ where
+  nil : List A
+  cons : A → List A → List A
+
+append {ℓ} : {A : Type ℓ} → List A → List A → List A
+append nil ys = ys
+append (cons x xs) ys = cons x (append xs ys)
+
+reverse {ℓ} : {A : Type ℓ} → List A → List A
+reverse nil = nil
+reverse (cons x xs) = append (reverse xs) (cons x nil)
+
+-- Helper 1: appending nil on the right is the identity.
+append-nil {ℓ} : {A : Type ℓ} (xs : List A) → append xs nil ≡ xs
+unfolding append
+append-nil nil = refl
+append-nil (cons x xs) = ap (cons x) (append-nil xs)
+
+-- Helper 2: append is associative.
+append-assoc {ℓ} : {A : Type ℓ} (xs ys zs : List A) → append (append xs ys) zs ≡ append xs (append ys zs)
+unfolding append
+append-assoc nil ys zs = refl
+append-assoc (cons x xs) ys zs = ap (cons x) (append-assoc xs ys zs)
+
+-- Main goal: reverse distributes over append, swapping the two sides.
+reverse-append {ℓ} : {A : Type ℓ} (xs ys : List A) → reverse (append xs ys) ≡ append (reverse ys) (reverse xs)
+unfolding append reverse
+reverse-append nil ys = sym (append-nil (reverse ys))
+reverse-append (cons x xs) ys = ap (λ r. append r (cons x nil)) (reverse-append xs ys) ∙ append-assoc (reverse ys) (reverse xs) (cons x nil)

@@ -1,0 +1,21 @@
+{
+  "name": "stellarfirm-rattle-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent tooling, benchmarks, and examples for Rattle and AnTT, built by StellarFirm.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test:action": "bash action/tests/run.sh",
+    "benchmark": "node benchmark/runner.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "Apache-2.0"
+}
