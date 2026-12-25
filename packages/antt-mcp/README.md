@@ -13,26 +13,16 @@ It gives an agent a small set of tools:
 | `antt_nf` | Evaluate a definition to normal form |
 | `antt_fmt` | Check formatting, or apply it when `check` is false |
 
-## Run
+## Setup
 
-```sh
-npm install
-npm run build
-ANTT_BIN=/path/to/antt \
-ANTT_WORKSPACE_ROOT=/path/to/project \
-node dist/index.js
-```
-
-`ANTT_BIN` defaults to `antt` on `PATH`. `ANTT_WORKSPACE_ROOT` defaults to the current directory. `ANTT_TIMEOUT_MS` defaults to 300000.
-
-## Client configuration
+You need an `antt` executable. The package does not include one; build it with `cargo build --release -p antt` in the `antt` folder of [anthropics/rattle](https://github.com/anthropics/rattle).
 
 ```json
 {
   "mcpServers": {
     "antt": {
-      "command": "node",
-      "args": ["/absolute/path/to/antt-mcp/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "@stellarfirm/antt-mcp"],
       "env": {
         "ANTT_BIN": "/absolute/path/to/antt",
         "ANTT_WORKSPACE_ROOT": "/absolute/path/to/project"
@@ -41,6 +31,10 @@ node dist/index.js
   }
 }
 ```
+
+`ANTT_BIN` defaults to `antt` on `PATH`. `ANTT_WORKSPACE_ROOT` defaults to the current directory. `ANTT_TIMEOUT_MS` defaults to 300000.
+
+To run from a checkout, use `npm install && npm run build`, then set `command` to `node` and `args` to the absolute path of `dist/index.js`.
 
 ## Safety
 

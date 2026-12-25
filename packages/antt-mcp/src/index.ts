@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import * as z from "zod/v4";
 import { resolveWorkspacePath, runAntt, type AnttResult } from "./antt.js";
 
@@ -206,8 +207,17 @@ export function createServer(): McpServer {
   return server;
 }
 
-const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : "";
-if (import.meta.url === entry) {
+// npm installs the bin as a symlink, so compare real paths.
+function isEntryPoint(): boolean {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
   void serveStdio(createServer);
   console.error(
     `antt-mcp running on stdio (workspace: ${workspaceRoot}, antt: ${

@@ -13,7 +13,8 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "tsc -p tsconfig.json --noEmit"
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run lint && npm test && npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
@@ -29,5 +30,22 @@
   "engines": {
     "node": ">=20"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/astrocodelp/stellarfirm-rattle-lab.git",
+    "directory": "packages/antt-mcp"
+  },
+  "homepage": "https://github.com/astrocodelp/stellarfirm-rattle-lab/tree/main/packages/antt-mcp",
+  "bugs": "https://github.com/astrocodelp/stellarfirm-rattle-lab/issues",
+  "keywords": [
+    "mcp",
+    "antt",
+    "rattle",
+    "proof-assistant",
+    "formal-verification"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

@@ -73,4 +73,14 @@ The cache fix is a small example. The larger work is tooling: a checker an agent
 
 We're building those pieces in the open in this repository, along with a free AnTT proof reviewer for StellarFirm. The goal is to make it easier to try agent-written proofs without first assembling a research toolchain by hand.
 
+## Related work
+
+I only patched AnTT's cache and ran a small demo. If you want the compiler itself on a Mac, or help setting up Linux, look at these independent projects:
+
+- [xymoxy/rattle](https://github.com/xymoxy/rattle): a self-hosted Apple Silicon port of the compiler and AnTT. Its README says the ARM64 machine code is tested, not proved. It accepts contributions for the port.
+- [roscopeco/rattle](https://github.com/roscopeco/rattle): an arm64 port whose baseline code generator is checked by AnTT against an arm64 model, according to its README.
+- [Zdgsd/rattle-doctor](https://github.com/Zdgsd/rattle-doctor): a script that checks whether a machine is ready to build Rattle.
+
+I haven't tested them.
+
 If you try the patch or the demo, I'd like to hear where it breaks. The upstream project is not accepting contributions right now, but it is asking for feedback, and concrete reports are useful. I opened [issue #62](https://github.com/anthropics/rattle/issues/62) for this experiment.

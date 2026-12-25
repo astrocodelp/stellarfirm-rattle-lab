@@ -70,20 +70,20 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ runner.temp }}/rattle/target
+            ${{ runner.temp }}/rattle/antt/target
             ~/.cargo/registry
             ~/.cargo/git
           key: antt-build-${{ runner.os }}-${{ steps.antt-source.outputs.commit }}
 
       - name: Build AnTT
-        working-directory: ${{ runner.temp }}/rattle
+        working-directory: ${{ runner.temp }}/rattle/antt
         run: cargo build --release -p antt
 
       - name: Check AnTT project
         uses: ./action
         with:
           project: .
-          antt-path: ${{ runner.temp }}/rattle/target/release/antt
+          antt-path: ${{ runner.temp }}/rattle/antt/target/release/antt
           jobs: 2
 ```
 

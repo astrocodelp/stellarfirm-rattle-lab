@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +64,29 @@ describe("antt MCP server", () => {
       expect(result.isError).not.toBe(true);
     } finally {
       await client.close();
+    }
+  }, 20_000);
+
+  it("starts when launched through a symlink, as npm installs it", async () => {
+    const { root, fake } = await fixture();
+    const link = path.join(here, "..", "src", `bin-link-${process.pid}.ts`);
+    await symlink(serverPath, link);
+    const client = new Client({ name: "test-client", version: "1.0.0" });
+    const transport = new StdioClientTransport({
+      command: "npx",
+      args: ["tsx", link],
+      cwd: path.join(here, ".."),
+      env: { ...process.env, ANTT_BIN: fake, ANTT_WORKSPACE_ROOT: root },
+      stderr: "pipe"
+    });
+
+    try {
+      await client.connect(transport);
+      const { tools } = await client.listTools();
+      expect(tools.map((tool) => tool.name)).toContain("antt_check");
+    } finally {
+      await client.close();
+      await rm(link, { force: true });
     }
   }, 20_000);
 });
