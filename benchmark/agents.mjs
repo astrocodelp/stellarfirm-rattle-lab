@@ -87,18 +87,28 @@ if (tasks.length === 0) {
   process.exit(2);
 }
 
-function makeProject(task, label) {
+// Parts of AnTT's lib/ are symlinks that leave it, which confined file tools refuse to follow.
+const agentHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "antt-home-")));
+const agentLib = path.join(agentHome, "lib");
+const copied = spawnSync("cp", ["-RL", anttLib, agentLib], { encoding: "utf8" });
+if (copied.status !== 0) {
+  console.error(`Could not copy ${anttLib}: ${copied.stderr}`);
+  process.exit(2);
+}
+process.on("exit", () => fs.rmSync(agentHome, { recursive: true, force: true }));
+
+function makeProject(task, label, home) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `antt-${label}-`)));
   fs.cpSync(path.join(task.dir, "starter"), dir, { recursive: true });
   const project = path.join(dir, "antt-project.json");
-  fs.writeFileSync(project, fs.readFileSync(project, "utf8").replaceAll("@ANTT_HOME@", anttHome));
+  fs.writeFileSync(project, fs.readFileSync(project, "utf8").replaceAll("@ANTT_HOME@", home));
   return dir;
 }
 
 function grade(task, submission) {
   const starter = fs.readFileSync(path.join(task.dir, "starter", "src", "Lib.antt"), "utf8");
   const violations = integrityViolations(starter, submission);
-  const dir = makeProject(task, "grade");
+  const dir = makeProject(task, "grade", anttHome);
   try {
     fs.writeFileSync(path.join(dir, "src", "Lib.antt"), submission);
     const check = spawnSync(anttBin, ["check", "--no-cache", path.join(dir, "src")], {
@@ -124,7 +134,7 @@ function runClaude(model, prompt, cwd, configFile) {
     "--tools", "Read,Edit,Write,Glob,Grep",
     "--allowedTools", "Read,Edit,Write,Glob,Grep,mcp__antt",
     "--permission-mode", "dontAsk",
-    "--add-dir", anttLib,
+    "--add-dir", agentLib,
     "--max-budget-usd", opts.budget,
     "--no-session-persistence",
     "--output-format", "stream-json",
@@ -158,7 +168,7 @@ function runClaude(model, prompt, cwd, configFile) {
 
 async function runTrial({ model, condition, task, trial }) {
   const withChecker = condition === "checker";
-  const dir = makeProject(task, "agent");
+  const dir = makeProject(task, "agent", agentHome);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "antt-config-"));
   try {
     fs.writeFileSync(path.join(dir, "ANTT_GUIDE.md"), guide);
@@ -182,7 +192,7 @@ async function runTrial({ model, condition, task, trial }) {
       })
     );
     const prompt =
-      `${task.prompt}\n\nANTT_GUIDE.md describes the language. AnTT's standard library is in ${anttLib}. ` +
+      `${task.prompt}\n\nANTT_GUIDE.md describes the language. AnTT's standard library is in ${agentLib}. ` +
       (withChecker
         ? "Use the antt MCP tools to check your work. "
         : "You cannot run AnTT here, so check your work by reading it. ") +

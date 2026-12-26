@@ -124,14 +124,14 @@ Results from 26 December 2026, with three trials of each of the five tasks:
 |---|---|---|---|---|
 | Claude Haiku 5.5 | yes | 15/15 | 16s | $0.005 |
 | Claude Haiku 5.5 | no | 15/15 | 31s | $0.007 |
-| Claude Sonnet | yes | 15/15 | 11s | $0.067 |
-| Claude Sonnet | no | 15/15 | 20s | $0.081 |
-| Claude Opus | yes | 15/15 | 14s | $0.149 |
-| Claude Opus | no | 15/15 | 26s | $0.313 |
+| Claude Sonnet 5.6 | yes | 15/15 | 11s | $0.067 |
+| Claude Sonnet 5.6 | no | 15/15 | 20s | $0.081 |
+| Claude Opus 5.6 | yes | 15/15 | 14s | $0.149 |
+| Claude Opus 5.6 | no | 15/15 | 26s | $0.313 |
 
-The exact model names and every run are in [results/2026-12-26-claude.json](results/2026-12-26-claude.json).
+Every run is in [results/2026-12-26-claude.json](results/2026-12-26-claude.json).
 
-**These tasks are too easy to compare models.** Every run succeeded, with or without the checker, so the pass rate says nothing about which model is better or whether the checker makes agents more capable. In this run, agents with the checker finished in about half the time. Take that as a first observation: the sample is small, four agents ran at once, and other work was running on the machine.
+**These tasks are too easy to compare models.** Every run succeeded, with or without the checker, so the pass rate says nothing about which model is better or whether the checker makes agents more capable. **Do not compare the times or costs.** In 23 of these runs, mostly without the checker, the harness wrongly refused reads of library files. That is fixed, and a rerun will replace this table.
 
 How it is kept fair:
 
