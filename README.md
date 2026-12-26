@@ -20,22 +20,16 @@ Feedback thread on Rattle: [anthropics/rattle#62](https://github.com/anthropics/
 
 ## Quick start: MCP server
 
-```sh
-npm install
-npm run build
-ANTT_BIN=/path/to/antt \
-ANTT_WORKSPACE_ROOT=/path/to/your/antt/project \
-node packages/antt-mcp/dist/index.js
-```
+The server is on npm as [`@stellarfirm.ai/antt-mcp`](https://www.npmjs.com/package/@stellarfirm.ai/antt-mcp). It needs Node.js 20 or newer and an `antt` executable, which the package does not include: build it with `cargo build --release -p antt` in the `antt` folder of [anthropics/rattle](https://github.com/anthropics/rattle).
 
-For an MCP client:
+Add this to your MCP client:
 
 ```json
 {
   "mcpServers": {
     "antt": {
-      "command": "node",
-      "args": ["/absolute/path/to/stellarfirm-rattle-lab/packages/antt-mcp/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "@stellarfirm.ai/antt-mcp"],
       "env": {
         "ANTT_BIN": "/absolute/path/to/antt",
         "ANTT_WORKSPACE_ROOT": "/absolute/path/to/your/antt/project"
@@ -44,6 +38,8 @@ For an MCP client:
   }
 }
 ```
+
+To run it from a checkout instead, see the [package README](packages/antt-mcp/README.md#setup).
 
 The server passes arguments directly to `antt` without a shell and rejects paths outside `ANTT_WORKSPACE_ROOT`. It does not make an untrusted project safe to execute. Treat project files and build scripts as untrusted input.
 

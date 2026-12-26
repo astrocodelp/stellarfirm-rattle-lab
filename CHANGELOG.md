@@ -4,6 +4,7 @@
 
 ### Added
 
+- `antt-mcp` on npm as `@stellarfirm.ai/antt-mcp` 0.1.0.
 - Agent runner and integrity grader for the AnTT proof benchmark.
 - Links to related macOS ports and `rattle-doctor`.
 
