@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Agent runner and integrity grader for the AnTT proof benchmark.
+- Links to related macOS ports and `rattle-doctor`.
+
+### Fixed
+
+- `antt-mcp` exited without starting when launched through npm's bin symlink.
+- The Action's source-build examples used the wrong Cargo workspace path.
+
 ## 0.1.0 - 2026-12-19
 
 ### Added

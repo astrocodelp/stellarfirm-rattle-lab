@@ -19,6 +19,8 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: node --check benchmark/runner.mjs
+      - run: node --check benchmark/agents.mjs
+      - run: npm run test:benchmark
 
   action:
     runs-on: ubuntu-latest

@@ -109,6 +109,38 @@ The report has this shape (diagnostics are the full stdout/stderr of each `antt`
 
 `pass` means "accepted by `antt check`". A task is `ok` when `starter.pass` is false, `starter.wellFormedWithHoles` is true, and `solution.pass` is true.
 
+## Agent results
+
+`agents.mjs` runs Claude Code on the tasks and grades the file it leaves behind:
+
+```sh
+npm run build
+ANTT_BIN=/path/to/antt node benchmark/agents.mjs --models haiku,sonnet,opus --conditions checker,no-checker --trials 3
+```
+
+Results from 26 December 2026, with three trials of each of the five tasks:
+
+| Model | AnTT through `antt-mcp` | Solved | Median time | Mean cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | yes | 15/15 | 16s | $0.005 |
+| Claude Haiku 5.5 | no | 15/15 | 31s | $0.007 |
+| Claude Sonnet | yes | 15/15 | 11s | $0.067 |
+| Claude Sonnet | no | 15/15 | 20s | $0.081 |
+| Claude Opus | yes | 15/15 | 14s | $0.149 |
+| Claude Opus | no | 15/15 | 26s | $0.313 |
+
+The exact model names and every run are in [results/2026-12-26-claude.json](results/2026-12-26-claude.json).
+
+**These tasks are too easy to compare models.** Every run succeeded, with or without the checker, so the pass rate says nothing about which model is better or whether the checker makes agents more capable. In this run, agents with the checker finished in about half the time. Take that as a first observation: the sample is small, four agents ran at once, and other work was running on the machine.
+
+How it is kept fair:
+
+- Agents have file tools confined to a copy of the starter and AnTT's `lib/`. They have no shell and no web access, and the solutions are out of reach.
+- They get AnTT's `SKILL.md` as a guide, without its worked example of `mirror`, which is the answer to `tree-mirror`.
+- The result is graded in a fresh project with `--no-cache`. [grade.mjs](grade.mjs) also refuses changed definitions or statements, axioms, block comments and replaced imports. It compares text and is not a proof that a submission is honest.
+
+The proofs are standard exercises, similar ones exist in AnTT's library, and these solutions are public, so models may have seen them.
+
 ## How agents should use this benchmark
 
 1. Pick a task and read its `task.json`; the `prompt` tells you exactly which holes to fill and what may not change.

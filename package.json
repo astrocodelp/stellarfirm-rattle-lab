@@ -12,7 +12,9 @@
     "test": "npm test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test:action": "bash action/tests/run.sh",
-    "benchmark": "node benchmark/runner.mjs"
+    "test:benchmark": "node --test benchmark/grade.test.mjs",
+    "benchmark": "node benchmark/runner.mjs",
+    "benchmark:agents": "node benchmark/agents.mjs"
   },
   "engines": {
     "node": ">=20"
