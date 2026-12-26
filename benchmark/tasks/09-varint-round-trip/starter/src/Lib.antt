@@ -1,0 +1,38 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+-- The first argument bounds the number of steps.
+encode-within : ℕ → ℕ → List ℕ
+encode-within zero n = n ∷ []
+encode-within (suc k) n = cond (ltb n 128) (n ∷ []) ((128 + n % 128) ∷ encode-within k (n / 128))
+
+encode : ℕ → List ℕ
+encode n = encode-within n n
+
+decode : List ℕ → ℕ
+decode [] = 0
+decode (b ∷ bs) = cond (ltb b 128) b ((b - 128) + 128 * decode bs)
+
+-- What stands after the first number.
+rest : List ℕ → List ℕ
+rest [] = []
+rest (b ∷ bs) = cond (ltb b 128) bs (rest bs)
+
+bytes : List ℕ → Bool
+bytes [] = true
+bytes (b ∷ bs) = cond (ltb b 256) (bytes bs) false
+
+-- Goal 1: the number is read back.
+decode-encode : (n : ℕ) (more : List ℕ) → decode (encode n ++ more) ≡ n
+decode-encode n more = ?decode_encode_proof
+
+-- Goal 2: nothing else is consumed.
+rest-encode : (n : ℕ) (more : List ℕ) → rest (encode n ++ more) ≡ more
+rest-encode n more = ?rest_encode_proof
+
+-- Goal 3: only bytes are written.
+encode-bytes : (n : ℕ) → bytes (encode n) ≡ true
+encode-bytes n = ?encode_bytes_proof

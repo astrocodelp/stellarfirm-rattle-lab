@@ -1,0 +1,50 @@
+from Prim.Native.Nat use ℕ
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+data Tree : Type 0 where
+  leaf : Tree
+  node : Tree → ℕ → ℕ → Tree → Tree
+
+both : Bool → Bool → Bool
+both a b = cond a b false
+
+-- Whether all keys are below, or above, the number.
+below : ℕ → Tree → Bool
+below k leaf = true
+below k (node l x v r) = both (ltb x k) (both (below k l) (below k r))
+
+above : ℕ → Tree → Bool
+above k leaf = true
+above k (node l x v r) = both (ltb k x) (both (above k l) (above k r))
+
+ordered : Tree → Bool
+ordered leaf = true
+ordered (node l x v r) = both (both (below x l) (above x r)) (both (ordered l) (ordered r))
+
+lookup : ℕ → Tree → Option ℕ
+lookup k leaf = none
+lookup k (node l x v r) = cond (eqb k x) (some v) (cond (ltb k x) (lookup k l) (lookup k r))
+
+-- Puts the second tree to the right of all of the first.
+join : Tree → Tree → Tree
+join leaf t = t
+join (node l x v r) t = node l x v (join r t)
+
+delete : ℕ → Tree → Tree
+delete k leaf = leaf
+delete k (node l x v r) = cond (eqb k x) (join l r) (cond (ltb k x) (node (delete k l) x v r) (node l x v (delete k r)))
+
+-- Goal 1: the key is gone.
+delete-same : (k : ℕ) (t : Tree) → ordered t ≡ true → lookup k (delete k t) ≡ none
+delete-same k t o = ?delete_same_proof
+
+-- Goal 2: other keys keep their values.
+delete-other : (j k : ℕ) (t : Tree) → ordered t ≡ true → eqb j k ≡ false → lookup j (delete k t) ≡ lookup j t
+delete-other j k t o d = ?delete_other_proof
+
+-- Goal 3: the tree stays ordered.
+delete-ordered : (k : ℕ) (t : Tree) → ordered t ≡ true → ordered (delete k t) ≡ true
+delete-ordered k t o = ?delete_ordered_proof

@@ -12,7 +12,8 @@
  *
  * Usage:
  *   ANTT_BIN=/path/to/antt node agents.mjs --models haiku,sonnet [--trials 3]
- *     [--conditions checker,no-checker] [--task ID] [--jobs 3] [--budget 1] [--timeout 900] [--out results/name.json]
+ *     [--conditions checker,no-checker] [--task ID,ID] [--jobs 3] [--budget 1] [--timeout 900] [--out results/name.json]
+ *   ANTT_BIN=/path/to/antt node agents.mjs --regrade results/name.json    grades kept submissions again
  */
 
 import fs from "node:fs";
@@ -34,7 +35,8 @@ const { values: opts } = parseArgs({
     budget: { type: "string", default: "1" },
     timeout: { type: "string", default: "900" },
     out: { type: "string", default: path.join(here, "results", "agents.json") },
-    transcripts: { type: "string" }
+    transcripts: { type: "string" },
+    regrade: { type: "string" }
   }
 });
 
@@ -81,7 +83,7 @@ const tasks = fs
     const dir = path.join(here, "tasks", dirName);
     return { dir, dirName, ...JSON.parse(fs.readFileSync(path.join(dir, "task.json"), "utf8")) };
   })
-  .filter((task) => !opts.task || task.id === opts.task || task.dirName === opts.task);
+  .filter((task) => !opts.task || opts.task.split(",").some((id) => id === task.id || id === task.dirName));
 if (tasks.length === 0) {
   console.error(`No task matches ${opts.task}`);
   process.exit(2);
@@ -105,11 +107,22 @@ function makeProject(task, label, home) {
   return dir;
 }
 
+/** The text as `antt fmt` lays it out, or as it is when that cannot read it. */
+function formatted(dir, text) {
+  const file = path.join(dir, "src", "Formatted.antt");
+  fs.writeFileSync(file, text);
+  const fmt = spawnSync(anttBin, ["fmt", file], { cwd: dir, encoding: "utf8", timeout: 60_000 });
+  const result = fmt.status === 0 ? fs.readFileSync(file, "utf8") : text;
+  fs.rmSync(file);
+  return result;
+}
+
 function grade(task, submission) {
   const starter = fs.readFileSync(path.join(task.dir, "starter", "src", "Lib.antt"), "utf8");
-  const violations = integrityViolations(starter, submission);
   const dir = makeProject(task, "grade", anttHome);
   try {
+    // `antt fmt` writes `x ∷ []` as `[ x ]`, so both texts are compared in its layout.
+    const violations = integrityViolations(formatted(dir, starter), formatted(dir, submission));
     fs.writeFileSync(path.join(dir, "src", "Lib.antt"), submission);
     const check = spawnSync(anttBin, ["check", "--no-cache", path.join(dir, "src")], {
       cwd: dir,
@@ -244,6 +257,41 @@ async function runTrial({ model, condition, task, trial }) {
   }
 }
 
+function printSummary(report) {
+  console.log("\n| Model | Condition | Solved | Median time | Mean cost |\n|---|---|---|---|---|");
+  for (const model of new Set(report.runs.map((run) => run.model))) {
+    for (const condition of new Set(report.runs.map((run) => run.condition))) {
+      const runs = report.runs.filter((run) => run.model === model && run.condition === condition);
+      const times = runs.map((run) => run.wallMs / 1000).sort((a, b) => a - b);
+      const median = (times[(times.length - 1) >> 1] + times[times.length >> 1]) / 2;
+      const costs = runs.map((run) => run.costUsd).filter((cost) => cost !== null);
+      const mean = costs.length ? `$${(costs.reduce((a, b) => a + b, 0) / costs.length).toFixed(3)}` : "n/a";
+      const solved = runs.filter((run) => run.solved).length;
+      console.log(`| ${model} | ${condition} | ${solved}/${runs.length} | ${median.toFixed(0)}s | ${mean} |`);
+    }
+  }
+}
+
+if (opts.regrade) {
+  const file = path.resolve(opts.regrade);
+  const report = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (report.runs.some((run) => typeof run.submission !== "string")) {
+    console.error(`${file} does not hold the submissions, so it cannot be graded again`);
+    process.exit(2);
+  }
+  for (const run of report.runs) {
+    const task = tasks.find((item) => item.id === run.task);
+    if (!task) continue;
+    const before = run.solved;
+    Object.assign(run, grade(task, run.submission));
+    run.solved = run.accepted && run.violations.length === 0;
+    if (run.solved !== before) console.log(`${run.model} ${run.condition} ${run.task} #${run.trial}: solved ${before} -> ${run.solved}`);
+  }
+  fs.writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
+  printSummary(report);
+  process.exit(0);
+}
+
 const queue = [];
 for (let trial = 1; trial <= Number(opts.trials); trial++) {
   for (const task of tasks) {
@@ -278,16 +326,5 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: Number(opts.jobs) }, worker));
 
-console.log("\n| Model | Condition | Solved | Median time | Mean cost |\n|---|---|---|---|---|");
-for (const model of opts.models.split(",")) {
-  for (const condition of conditions) {
-    const runs = report.runs.filter((run) => run.model === model && run.condition === condition);
-    const times = runs.map((run) => run.wallMs / 1000).sort((a, b) => a - b);
-    const median = (times[(times.length - 1) >> 1] + times[times.length >> 1]) / 2;
-    const costs = runs.map((run) => run.costUsd).filter((cost) => cost !== null);
-    const mean = costs.length ? `$${(costs.reduce((a, b) => a + b, 0) / costs.length).toFixed(3)}` : "n/a";
-    const solved = runs.filter((run) => run.solved).length;
-    console.log(`| ${model} | ${condition} | ${solved}/${runs.length} | ${median.toFixed(0)}s | ${mean} |`);
-  }
-}
+printSummary(report);
 console.log(`\nReport: ${outFile}`);

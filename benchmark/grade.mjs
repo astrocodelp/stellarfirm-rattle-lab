@@ -50,6 +50,24 @@ function declarationsOf(lines) {
   return groups.filter((group) => group.name !== null);
 }
 
+/** The signature, with the indented lines that continue it, up to `unfolding` or the first clause. */
+function statementOf(lines) {
+  const end = lines.findIndex((line, i) => i > 0 && !/^\s/.test(line));
+  return end < 0 ? lines : lines.slice(0, end);
+}
+
+/** Joins what `antt fmt` breaks: a line that is indented deeper than the item it belongs to continues it. */
+function unwrapped(lines) {
+  const item = lines[0]?.startsWith("data ") ? 2 : 0;
+  const joined = [];
+  for (const line of lines) {
+    const indent = line.length - line.trimStart().length;
+    if (joined.length > 0 && indent > item) joined[joined.length - 1] += ` ${line.trim()}`;
+    else joined.push(line);
+  }
+  return joined.join("\n");
+}
+
 /** Returns a list of violations; an empty list means the task was left intact. */
 export function integrityViolations(starterText, finalText) {
   const violations = [];
@@ -68,9 +86,9 @@ export function integrityViolations(starterText, finalText) {
       continue;
     }
     const isTheorem = starter.lines.some((line) => /\?\w+/.test(line));
-    const expected = isTheorem ? starter.lines.slice(0, 1) : starter.lines;
-    const actual = isTheorem ? matches[0].lines.slice(0, 1) : matches[0].lines;
-    if (expected.join("\n") !== actual.join("\n")) {
+    const expected = isTheorem ? statementOf(starter.lines) : starter.lines;
+    const actual = isTheorem ? statementOf(matches[0].lines) : matches[0].lines;
+    if (unwrapped(expected) !== unwrapped(actual)) {
       violations.push(`${starter.name}: ${isTheorem ? "statement" : "definition"} changed`);
     }
   }

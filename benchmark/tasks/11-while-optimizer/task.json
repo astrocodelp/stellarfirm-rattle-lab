@@ -1,0 +1,6 @@
+{
+  "id": "while-optimizer",
+  "title": "Optimizer for a language with loops",
+  "difficulty": "expert",
+  "prompt": "In src/Lib.antt, replace the named hole ?optimize_correct_proof. A program runs with fuel, one unit for each level of nesting or turn of a loop. Show that whenever a program ends in a state, the optimized program ends in the same state with the same fuel. Do not change any type, definition or theorem statement. The file gives no hints: state and prove whatever helper lemmas you need. You may add imports. The nat native extension is on, so omega and grind may be used. The finished file must pass `antt check` with no holes."
+}

@@ -1,0 +1,6 @@
+{
+  "id": "merge-sort",
+  "title": "Merge sort: sorted output with the same elements",
+  "difficulty": "expert",
+  "prompt": "In src/Lib.antt, replace the two named holes ?msort_sorted_proof and ?msort_count_proof. Show that merge sort returns a sorted list, and that every number occurs in it as often as in the input. Do not change any type, definition or theorem statement. The file gives no hints: state and prove whatever helper lemmas you need. You may add imports. The nat native extension is on, so omega and grind may be used. The finished file must pass `antt check` with no holes."
+}

@@ -1,0 +1,6 @@
+{
+  "id": "compiler-jumps",
+  "title": "Compiler with jumps for a stack machine",
+  "difficulty": "expert",
+  "prompt": "In src/Lib.antt, replace the named hole ?compile_correct_proof. Show that running the compiled code of an expression leaves exactly its value on the stack. The machine has forward jumps, which skip a number of instructions. Do not change any type, definition or theorem statement. The file gives no hints: state and prove whatever helper lemmas you need. You may add imports. The nat native extension is on, so omega and grind may be used. The finished file must pass `antt check` with no holes."
+}

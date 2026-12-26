@@ -1,0 +1,6 @@
+{
+  "id": "binary-multiplier",
+  "title": "Binary shift-and-add multiplier",
+  "difficulty": "expert",
+  "prompt": "In src/Lib.antt, replace the named hole ?value_mul_proof. Show that a shift-and-add multiplier on little-endian binary numbers computes the product of their values. Do not change any type, definition or theorem statement. The file gives no hints: state and prove whatever helper lemmas you need. You may add imports. The nat native extension is on, so omega and grind may be used. The finished file must pass `antt check` with no holes."
+}

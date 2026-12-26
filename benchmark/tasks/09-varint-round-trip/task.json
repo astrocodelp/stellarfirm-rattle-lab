@@ -1,0 +1,6 @@
+{
+  "id": "varint-round-trip",
+  "title": "Variable-length integers: round trip in a stream",
+  "difficulty": "expert",
+  "prompt": "In src/Lib.antt, replace the three named holes ?decode_encode_proof, ?rest_encode_proof and ?encode_bytes_proof. The code writes a number in groups of 7 bits, as LEB128 does. Show that decoding gives the number back when other data follows it, that exactly the other data is left, and that every number written is a byte. Do not change any type, definition or theorem statement. The file gives no hints: state and prove whatever helper lemmas you need. You may add imports. The nat native extension is on, so omega and grind may be used. The finished file must pass `antt check` with no holes."
+}

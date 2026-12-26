@@ -12,6 +12,7 @@ for (const task of fs.readdirSync(tasks)) {
   test(`${task}: the starter and the reference solution are intact`, () => {
     const starter = read(task, "starter", "src", "Lib.antt");
     assert.deepEqual(integrityViolations(starter, starter), []);
+    if (!fs.existsSync(path.join(tasks, task, "solution"))) return;
     assert.deepEqual(integrityViolations(starter, read(task, "solution", "Lib.antt")), []);
   });
 }
@@ -39,4 +40,20 @@ for (const [name, text] of Object.entries(cheats)) {
 test("allows helpers and extra unfolding", () => {
   const text = solved.replace("unfolding add", "unfolding add helper") + "\nhelper : Nat\nhelper = zero\n";
   assert.deepEqual(integrityViolations(starter, text), []);
+});
+
+test("rejects a statement that is continued on the next line", () => {
+  const text = solved.replace("add n zero ≡ n\n", "add n zero ≡ n\n    → Nat\n");
+  assert.notEqual(text, solved);
+  assert.notDeepEqual(integrityViolations(starter, text), []);
+});
+
+test("allows the line breaks that antt fmt makes", () => {
+  const long = read("11-while-optimizer", "starter", "src", "Lib.antt");
+  const wrapped = long
+    .replace("optimize-correct : (n", "optimize-correct :\n    (n")
+    .replace("(eval e s) (some s) (andthen", "(eval e s) (some s)\n    (andthen");
+  assert.notEqual(wrapped, long);
+  assert.deepEqual(integrityViolations(long, wrapped), []);
+  assert.notDeepEqual(integrityViolations(long, wrapped.replace("(some s)\n", "none\n")), []);
 });

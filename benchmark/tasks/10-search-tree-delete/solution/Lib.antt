@@ -1,0 +1,103 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+data Tree : Type 0 where
+  leaf : Tree
+  node : Tree → ℕ → ℕ → Tree → Tree
+
+both : Bool → Bool → Bool
+both a b = cond a b false
+
+-- Whether all keys are below, or above, the number.
+below : ℕ → Tree → Bool
+below k leaf = true
+below k (node l x v r) = both (ltb x k) (both (below k l) (below k r))
+
+above : ℕ → Tree → Bool
+above k leaf = true
+above k (node l x v r) = both (ltb k x) (both (above k l) (above k r))
+
+ordered : Tree → Bool
+ordered leaf = true
+ordered (node l x v r) = both (both (below x l) (above x r)) (both (ordered l) (ordered r))
+
+lookup : ℕ → Tree → Option ℕ
+lookup k leaf = none
+lookup k (node l x v r) = cond (eqb k x) (some v) (cond (ltb k x) (lookup k l) (lookup k r))
+
+-- Puts the second tree to the right of all of the first.
+join : Tree → Tree → Tree
+join leaf t = t
+join (node l x v r) t = node l x v (join r t)
+
+delete : ℕ → Tree → Tree
+delete k leaf = leaf
+delete k (node l x v r) = cond (eqb k x) (join l r) (cond (ltb k x) (node (delete k l) x v r) (node l x v (delete k r)))
+
+-- A key at or past a strict upper bound is absent.
+lookup-below : (k x : ℕ) (t : Tree) → below x t ≡ true → x ≤ k → lookup k t ≡ none
+unfolding below lookup both
+lookup-below k x leaf b h = grind
+lookup-below k x (node l y w r) b h = grind (lookup-below k x l, lookup-below k x r)
+
+-- A key at or before a strict lower bound is absent.
+lookup-above : (k x : ℕ) (t : Tree) → above x t ≡ true → k ≤ x → lookup k t ≡ none
+unfolding above lookup both
+lookup-above k x leaf a h = grind
+lookup-above k x (node l y w r) a h = grind (lookup-above k x l, lookup-above k x r)
+
+lookup-join : (j x : ℕ) (l r : Tree) → below x l ≡ true → above x r ≡ true → lookup j (join l r) ≡ cond (ltb j x) (lookup j l) (lookup j r)
+unfolding below lookup both join
+lookup-join j x leaf r b a = grind (lookup-above j x r)
+lookup-join j x (node l y w m) r b a = grind (lookup-join j x m r)
+
+above-weaken : (y x : ℕ) (t : Tree) → above x t ≡ true → y < x → above y t ≡ true
+unfolding above both
+above-weaken y x leaf a h = grind
+above-weaken y x (node l z w r) a h = grind (above-weaken y x l, above-weaken y x r)
+
+below-join : (x : ℕ) (l r : Tree) → below x l ≡ true → below x r ≡ true → below x (join l r) ≡ true
+unfolding below both join
+below-join x leaf r b c = grind
+below-join x (node l y w m) r b c = grind (below-join x m r)
+
+above-join : (x : ℕ) (l r : Tree) → above x l ≡ true → above x r ≡ true → above x (join l r) ≡ true
+unfolding above both join
+above-join x leaf r b c = grind
+above-join x (node l y w m) r b c = grind (above-join x m r)
+
+ordered-join : (x : ℕ) (l r : Tree) → ordered l ≡ true → ordered r ≡ true → below x l ≡ true → above x r ≡ true → ordered (join l r) ≡ true
+unfolding ordered below above both join
+ordered-join x leaf r ol or b a = grind
+ordered-join x (node l y w m) r ol or b a = grind (ordered-join x m r, above-weaken y x r, above-join y m r)
+
+below-delete : (x k : ℕ) (t : Tree) → below x t ≡ true → below x (delete k t) ≡ true
+unfolding below both delete
+below-delete x k leaf b = grind
+below-delete x k (node l y w r) b = grind (below-delete x k l, below-delete x k r, below-join x l r)
+
+above-delete : (x k : ℕ) (t : Tree) → above x t ≡ true → above x (delete k t) ≡ true
+unfolding above both delete
+above-delete x k leaf a = grind
+above-delete x k (node l y w r) a = grind (above-delete x k l, above-delete x k r, above-join x l r)
+
+-- Goal 1: the key is gone.
+delete-same : (k : ℕ) (t : Tree) → ordered t ≡ true → lookup k (delete k t) ≡ none
+unfolding ordered both delete lookup
+delete-same k leaf o = grind
+delete-same k (node l x v r) o = grind (delete-same k l, delete-same k r, lookup-join k x l r, lookup-above k x r)
+
+-- Goal 2: other keys keep their values.
+delete-other : (j k : ℕ) (t : Tree) → ordered t ≡ true → eqb j k ≡ false → lookup j (delete k t) ≡ lookup j t
+unfolding ordered both delete lookup
+delete-other j k leaf o d = grind
+delete-other j k (node l x v r) o d = grind (delete-other j k l, delete-other j k r, lookup-join j x l r)
+
+-- Goal 3: the tree stays ordered.
+delete-ordered : (k : ℕ) (t : Tree) → ordered t ≡ true → ordered (delete k t) ≡ true
+unfolding ordered both delete
+delete-ordered k leaf o = grind
+delete-ordered k (node l x v r) o = grind (delete-ordered k l, delete-ordered k r, ordered-join x l r, below-delete x k l, above-delete x k r)

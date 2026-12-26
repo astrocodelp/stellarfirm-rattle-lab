@@ -1,0 +1,44 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+bit : Bool → ℕ
+bit false = 0
+bit true = 1
+
+-- The least significant bit comes first.
+value : List Bool → ℕ
+value [] = 0
+value (b ∷ bs) = bit b + 2 * value bs
+
+xor : Bool → Bool → Bool
+xor false b = b
+xor true false = true
+xor true true = false
+
+majority : Bool → Bool → Bool → Bool
+majority false false c = false
+majority false true c = c
+majority true false c = c
+majority true true c = true
+
+increment : List Bool → List Bool
+increment [] = true ∷ []
+increment (false ∷ bs) = true ∷ bs
+increment (true ∷ bs) = false ∷ increment bs
+
+-- The first argument is the carry.
+add : Bool → List Bool → List Bool → List Bool
+add c [] ys = cond c (increment ys) ys
+add c (x ∷ xs) [] = cond c (increment (x ∷ xs)) (x ∷ xs)
+add c (x ∷ xs) (y ∷ ys) = xor (xor x y) c ∷ add (majority x y c) xs ys
+
+mul : List Bool → List Bool → List Bool
+mul [] ys = []
+mul (false ∷ xs) ys = false ∷ mul xs ys
+mul (true ∷ xs) ys = add false ys (false ∷ mul xs ys)
+
+-- Goal: the multiplier multiplies.
+value-mul : (xs ys : List Bool) → value (mul xs ys) ≡ value xs * value ys
+value-mul xs ys = ?value_mul_proof

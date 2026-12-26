@@ -18,7 +18,7 @@
 
 - AnTT MCP server with check, info, type, normal-form, formatting, and version tools.
 - AnTT GitHub Action with optional cache support.
-- Five-task AnTT proof benchmark with validated starters and solutions.
+- Eleven-task AnTT proof benchmark with validated starters and solutions, six of them without hints.
 - macOS AnTT cache patch and test report.
 - Rattle core demo with an x86-64 Linux binary and terminal recording.
 - StellarFirm AnTT Proof Reviewer instructions and listing draft.

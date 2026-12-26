@@ -1,0 +1,6 @@
+{
+  "id": "search-tree-delete",
+  "title": "Deletion from a binary search tree",
+  "difficulty": "expert",
+  "prompt": "In src/Lib.antt, replace the three named holes ?delete_same_proof, ?delete_other_proof and ?delete_ordered_proof. Show that a deleted key is no longer found in an ordered search tree, that every other key keeps its value, and that the tree stays ordered. Do not change any type, definition or theorem statement. The file gives no hints: state and prove whatever helper lemmas you need. You may add imports. The nat native extension is on, so omega and grind may be used. The finished file must pass `antt check` with no holes."
+}

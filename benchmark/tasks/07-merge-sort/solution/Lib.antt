@@ -1,0 +1,174 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from Prim.Native.Nat use ◌≤◌
+from native.Bool use eqb, leb, leb-eq-false_iff, leb-eq-true_iff
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use refl, ◌≡◌
+
+size : List ℕ → ℕ
+size [] = zero
+size (x ∷ xs) = suc (size xs)
+
+-- The first argument bounds the number of steps.
+merge : ℕ → List ℕ → List ℕ → List ℕ
+merge zero xs ys = xs ++ ys
+merge (suc n) [] ys = ys
+merge (suc n) (x ∷ xs) [] = x ∷ xs
+merge (suc n) (x ∷ xs) (y ∷ ys) = cond (leb x y) (x ∷ merge n xs (y ∷ ys)) (y ∷ merge n (x ∷ xs) ys)
+
+evens : List ℕ → List ℕ
+evens [] = []
+evens (x ∷ []) = x ∷ []
+evens (x ∷ (y ∷ r)) = x ∷ evens r
+
+odds : List ℕ → List ℕ
+odds [] = []
+odds (x ∷ []) = []
+odds (x ∷ (y ∷ r)) = y ∷ odds r
+
+msort-within : ℕ → List ℕ → List ℕ
+msort-within zero xs = xs
+msort-within (suc n) [] = []
+msort-within (suc n) (x ∷ []) = x ∷ []
+msort-within (suc n) (x ∷ (y ∷ r)) = merge (suc (suc (size r))) (msort-within n (x ∷ evens r)) (msort-within n (y ∷ odds r))
+
+msort : List ℕ → List ℕ
+msort xs = msort-within (size xs) xs
+
+sorted : List ℕ → Bool
+sorted [] = true
+sorted (x ∷ []) = true
+sorted (x ∷ (y ∷ r)) = cond (leb x y) (sorted (y ∷ r)) false
+
+count : ℕ → List ℕ → ℕ
+count k [] = zero
+count k (x ∷ xs) = cond (eqb k x) 1 0 + count k xs
+
+count-append : (k : ℕ) (xs ys : List ℕ) → count k (xs ++ ys) ≡ count k xs + count k ys
+unfolding count
+count-append k [] ys = omega
+count-append k (x ∷ xs) ys = omega (count-append k xs ys)
+
+count-merge : (k n : ℕ) (xs ys : List ℕ) → count k (merge n xs ys) ≡ count k xs + count k ys
+unfolding count merge
+count-merge k zero xs ys = count-append k xs ys
+count-merge k (suc n) [] ys = omega
+count-merge k (suc n) (x ∷ xs) [] = omega
+count-merge k (suc n) (x ∷ xs) (y ∷ ys) = go (leb x y) (count-merge k n xs (y ∷ ys)) (count-merge k n (x ∷ xs) ys)
+  where
+    go : (b : Bool) → count k (merge n xs (y ∷ ys)) ≡ count k xs + count k (y ∷ ys) → count k (merge n (x ∷ xs) ys) ≡ count k (x ∷ xs) + count k ys → count k (cond b (x ∷ merge n xs (y ∷ ys)) (y ∷ merge n (x ∷ xs) ys)) ≡ count k (x ∷ xs) + count k (y ∷ ys)
+    go true p q = grind
+    go false p q = grind
+
+count-split : (k : ℕ) (r : List ℕ) → count k (evens r) + count k (odds r) ≡ count k r
+unfolding count evens odds
+count-split k [] = omega
+count-split k (x ∷ []) = omega
+count-split k (x ∷ (y ∷ r)) = omega (count-split k r)
+
+count-msort-within : (k n : ℕ) (xs : List ℕ) → count k (msort-within n xs) ≡ count k xs
+unfolding msort-within count
+count-msort-within k zero xs = refl
+count-msort-within k (suc n) [] = refl
+count-msort-within k (suc n) (x ∷ []) = refl
+count-msort-within k (suc n) (x ∷ (y ∷ r)) = go (count-merge k (suc (suc (size r))) (msort-within n (x ∷ evens r)) (msort-within n (y ∷ odds r))) (count-msort-within k n (x ∷ evens r)) (count-msort-within k n (y ∷ odds r)) (count-split k r)
+  where
+    go : {m a b : ℕ} → m ≡ a + b → a ≡ count k (x ∷ evens r) → b ≡ count k (y ∷ odds r) → count k (evens r) + count k (odds r) ≡ count k r → m ≡ count k (x ∷ (y ∷ r))
+    go p q s t = omega
+
+size-append : (xs ys : List ℕ) → size (xs ++ ys) ≡ size xs + size ys
+unfolding size
+size-append [] ys = omega
+size-append (x ∷ xs) ys = omega (size-append xs ys)
+
+size-merge : (n : ℕ) (xs ys : List ℕ) → size (merge n xs ys) ≡ size xs + size ys
+unfolding size merge
+size-merge zero xs ys = size-append xs ys
+size-merge (suc n) [] ys = omega
+size-merge (suc n) (x ∷ xs) [] = omega
+size-merge (suc n) (x ∷ xs) (y ∷ ys) = go (leb x y) (size-merge n xs (y ∷ ys)) (size-merge n (x ∷ xs) ys)
+  where
+    go : (b : Bool) → size (merge n xs (y ∷ ys)) ≡ size xs + size (y ∷ ys) → size (merge n (x ∷ xs) ys) ≡ size (x ∷ xs) + size ys → size (cond b (x ∷ merge n xs (y ∷ ys)) (y ∷ merge n (x ∷ xs) ys)) ≡ size (x ∷ xs) + size (y ∷ ys)
+    go true p q = grind
+    go false p q = grind
+
+size-split : (r : List ℕ) → size (evens r) + size (odds r) ≡ size r
+unfolding size evens odds
+size-split [] = omega
+size-split (x ∷ []) = omega
+size-split (x ∷ (y ∷ r)) = omega (size-split r)
+
+size-msort-within : (n : ℕ) (xs : List ℕ) → size (msort-within n xs) ≡ size xs
+unfolding msort-within size
+size-msort-within zero xs = refl
+size-msort-within (suc n) [] = refl
+size-msort-within (suc n) (x ∷ []) = refl
+size-msort-within (suc n) (x ∷ (y ∷ r)) = go (size-merge (suc (suc (size r))) (msort-within n (x ∷ evens r)) (msort-within n (y ∷ odds r))) (size-msort-within n (x ∷ evens r)) (size-msort-within n (y ∷ odds r)) (size-split r)
+  where
+    go : {m a b : ℕ} → m ≡ a + b → a ≡ size (x ∷ evens r) → b ≡ size (y ∷ odds r) → size (evens r) + size (odds r) ≡ size r → m ≡ size (x ∷ (y ∷ r))
+    go p q s t = omega
+
+and-split : (b c : Bool) → cond b c false ≡ true → (b ≡ true) × (c ≡ true)
+and-split true c h = (refl, h)
+and-split false c h = grind_qf
+
+sorted-cons : (a x : ℕ) (l : List ℕ) → leb a x ≡ true → sorted (x ∷ l) ≡ true → sorted (a ∷ (x ∷ l)) ≡ true
+unfolding sorted
+sorted-cons a x l p q = rw p q
+
+sorted-uncons : (a x : ℕ) (l : List ℕ) → sorted (a ∷ (x ∷ l)) ≡ true → (leb a x ≡ true) × (sorted (x ∷ l) ≡ true)
+unfolding sorted
+sorted-uncons a x l h = and-split (leb a x) (sorted (x ∷ l)) h
+
+sorted-tail : (a : ℕ) (l : List ℕ) → sorted (a ∷ l) ≡ true → sorted l ≡ true
+unfolding sorted
+sorted-tail a [] h = refl
+sorted-tail a (x ∷ l) h = (sorted-uncons a x l h).1
+
+sorted-zero : (l : List ℕ) → sorted l ≡ true → sorted (zero ∷ l) ≡ true
+unfolding sorted
+sorted-zero [] h = refl
+sorted-zero (x ∷ l) h = sorted-cons zero x l ((leb-eq-true_iff zero x).1 omega) h
+
+-- Merging two lists bounded below by `a` gives a sorted list bounded below by `a`.
+sorted-merge : (n a : ℕ) (xs ys : List ℕ) → size xs + size ys ≤ n → sorted (a ∷ xs) ≡ true → sorted (a ∷ ys) ≡ true → sorted (a ∷ merge n xs ys) ≡ true
+unfolding size merge
+sorted-merge zero a [] [] h p q = p
+sorted-merge zero a (x ∷ xs) ys h p q = absurd (omega h)
+sorted-merge zero a [] (y ∷ ys) h p q = absurd (omega h)
+sorted-merge (suc n) a [] ys h p q = q
+sorted-merge (suc n) a (x ∷ xs) [] h p q = p
+sorted-merge (suc n) a (x ∷ xs) (y ∷ ys) h p q = go (leb x y) refl (λ p' q'. sorted-merge n x xs (y ∷ ys) (omega h) p' q') (λ p' q'. sorted-merge n y (x ∷ xs) ys (omega h) p' q')
+  where
+    go : (b : Bool) → leb x y ≡ b → (sorted (x ∷ xs) ≡ true → sorted (x ∷ (y ∷ ys)) ≡ true → sorted (x ∷ merge n xs (y ∷ ys)) ≡ true) → (sorted (y ∷ (x ∷ xs)) ≡ true → sorted (y ∷ ys) ≡ true → sorted (y ∷ merge n (x ∷ xs) ys) ≡ true) → sorted (a ∷ cond b (x ∷ merge n xs (y ∷ ys)) (y ∷ merge n (x ∷ xs) ys)) ≡ true
+    go true e left right = sorted-cons a x (merge n xs (y ∷ ys)) (sorted-uncons a x xs p).0 (left (sorted-uncons a x xs p).1 (sorted-cons x y ys e (sorted-uncons a y ys q).1))
+    go false e left right = sorted-cons a y (merge n (x ∷ xs) ys) (sorted-uncons a y ys q).0 (right (sorted-cons y x xs ((leb-eq-true_iff y x).1 (omega ((leb-eq-false_iff x y).0 e))) (sorted-uncons a x xs p).1) (sorted-uncons a y ys q).1)
+
+sorted-msort-within : (n : ℕ) (xs : List ℕ) → size xs ≤ n → sorted (msort-within n xs) ≡ true
+unfolding msort-within sorted size
+sorted-msort-within zero [] h = refl
+sorted-msort-within zero (x ∷ xs) h = absurd (omega h)
+sorted-msort-within (suc n) [] h = refl
+sorted-msort-within (suc n) (x ∷ []) h = refl
+sorted-msort-within (suc n) (x ∷ (y ∷ r)) h = sorted-tail zero (merge (suc (suc (size r))) left right) (sorted-merge (suc (suc (size r))) zero left right fuel (sorted-zero left (sorted-msort-within n (x ∷ evens r) hl)) (sorted-zero right (sorted-msort-within n (y ∷ odds r) hr)))
+  where
+    left : List ℕ
+    left = msort-within n (x ∷ evens r)
+    right : List ℕ
+    right = msort-within n (y ∷ odds r)
+    hl : size (x ∷ evens r) ≤ n
+    hl = omega (h, size-split r)
+    hr : size (y ∷ odds r) ≤ n
+    hr = omega (h, size-split r)
+    fuel : size left + size right ≤ suc (suc (size r))
+    fuel = omega (size-msort-within n (x ∷ evens r), size-msort-within n (y ∷ odds r), size-split r)
+
+-- Goal 1: the result is sorted.
+msort-sorted : (xs : List ℕ) → sorted (msort xs) ≡ true
+unfolding msort
+msort-sorted xs = sorted-msort-within (size xs) xs omega
+
+-- Goal 2: the result has the same elements.
+msort-count : (k : ℕ) (xs : List ℕ) → count k (msort xs) ≡ count k xs
+unfolding msort
+msort-count k xs = count-msort-within k (size xs) xs

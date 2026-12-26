@@ -1,0 +1,1 @@
+{"name": "bench-compiler-jumps", "mounts": {"std": "@ANTT_HOME@/lib", "native": "@ANTT_HOME@/lib/native"}, "native-extensions": ["nat"]}

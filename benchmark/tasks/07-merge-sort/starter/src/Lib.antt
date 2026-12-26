@@ -1,0 +1,52 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from native.Bool use eqb, leb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+size : List ℕ → ℕ
+size [] = zero
+size (x ∷ xs) = suc (size xs)
+
+-- The first argument bounds the number of steps.
+merge : ℕ → List ℕ → List ℕ → List ℕ
+merge zero xs ys = xs ++ ys
+merge (suc n) [] ys = ys
+merge (suc n) (x ∷ xs) [] = x ∷ xs
+merge (suc n) (x ∷ xs) (y ∷ ys) = cond (leb x y) (x ∷ merge n xs (y ∷ ys)) (y ∷ merge n (x ∷ xs) ys)
+
+evens : List ℕ → List ℕ
+evens [] = []
+evens (x ∷ []) = x ∷ []
+evens (x ∷ (y ∷ r)) = x ∷ evens r
+
+odds : List ℕ → List ℕ
+odds [] = []
+odds (x ∷ []) = []
+odds (x ∷ (y ∷ r)) = y ∷ odds r
+
+msort-within : ℕ → List ℕ → List ℕ
+msort-within zero xs = xs
+msort-within (suc n) [] = []
+msort-within (suc n) (x ∷ []) = x ∷ []
+msort-within (suc n) (x ∷ (y ∷ r)) = merge (suc (suc (size r))) (msort-within n (x ∷ evens r)) (msort-within n (y ∷ odds r))
+
+msort : List ℕ → List ℕ
+msort xs = msort-within (size xs) xs
+
+sorted : List ℕ → Bool
+sorted [] = true
+sorted (x ∷ []) = true
+sorted (x ∷ (y ∷ r)) = cond (leb x y) (sorted (y ∷ r)) false
+
+count : ℕ → List ℕ → ℕ
+count k [] = zero
+count k (x ∷ xs) = cond (eqb k x) 1 0 + count k xs
+
+-- Goal 1: the result is sorted.
+msort-sorted : (xs : List ℕ) → sorted (msort xs) ≡ true
+msort-sorted xs = ?msort_sorted_proof
+
+-- Goal 2: the result has the same elements.
+msort-count : (k : ℕ) (xs : List ℕ) → count k (msort xs) ≡ count k xs
+msort-count k xs = ?msort_count_proof

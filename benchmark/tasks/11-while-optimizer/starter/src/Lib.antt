@@ -1,0 +1,79 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+data Expr : Type 0 where
+  lit : ℕ → Expr
+  var : ℕ → Expr
+  plus : Expr → Expr → Expr
+  minus : Expr → Expr → Expr
+
+data Program : Type 0 where
+  skip : Program
+  assign : ℕ → Expr → Program
+  seq : Program → Program → Program
+  branch : Expr → Program → Program → Program
+  while : Expr → Program → Program
+
+eval : Expr → (ℕ → ℕ) → ℕ
+eval (lit n) s = n
+eval (var x) s = s x
+eval (plus a b) s = eval a s + eval b s
+eval (minus a b) s = eval a s - eval b s
+
+update : ℕ → ℕ → (ℕ → ℕ) → ℕ → ℕ
+update x n s y = cond (eqb y x) n (s y)
+
+choose : {A : Type 0} → ℕ → A → A → A
+choose zero a b = a
+choose (suc n) a b = b
+
+andthen : Option (ℕ → ℕ) → ((ℕ → ℕ) → Option (ℕ → ℕ)) → Option (ℕ → ℕ)
+andthen none f = none
+andthen (some s) f = f s
+
+-- `none`: the fuel ran out. A branch or a loop takes 0 for false.
+exec : ℕ → Program → (ℕ → ℕ) → Option (ℕ → ℕ)
+exec zero p s = none
+exec (suc n) skip s = some s
+exec (suc n) (assign x e) s = some (update x (eval e s) s)
+exec (suc n) (seq p q) s = andthen (exec n p s) (exec n q)
+exec (suc n) (branch e p q) s = choose (eval e s) (exec n q s) (exec n p s)
+exec (suc n) (while e p) s = choose (eval e s) (some s) (andthen (exec n p s) (exec n (while e p)))
+
+fold-plus : Expr → Expr → Expr
+fold-plus (lit m) (lit n) = lit (m + n)
+fold-plus a b = plus a b
+
+fold : Expr → Expr
+fold (lit n) = lit n
+fold (var x) = var x
+fold (plus a b) = fold-plus (fold a) (fold b)
+fold (minus a b) = minus (fold a) (fold b)
+
+smart-seq : Program → Program → Program
+smart-seq skip q = q
+smart-seq p skip = p
+smart-seq p q = seq p q
+
+smart-branch : Expr → Program → Program → Program
+smart-branch (lit zero) p q = q
+smart-branch (lit (suc n)) p q = p
+smart-branch e p q = branch e p q
+
+smart-while : Expr → Program → Program
+smart-while (lit zero) p = skip
+smart-while e p = while e p
+
+optimize : Program → Program
+optimize skip = skip
+optimize (assign x e) = assign x (fold e)
+optimize (seq p q) = smart-seq (optimize p) (optimize q)
+optimize (branch e p q) = smart-branch (fold e) (optimize p) (optimize q)
+optimize (while e p) = smart-while (fold e) (optimize p)
+
+-- Goal: the optimizer keeps every result.
+optimize-correct : (n : ℕ) (p : Program) (s t : ℕ → ℕ) → exec n p s ≡ some t → exec n (optimize p) s ≡ some t
+optimize-correct n p s t h = ?optimize_correct_proof

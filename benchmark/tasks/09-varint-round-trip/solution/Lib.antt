@@ -1,0 +1,57 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌≤◌
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+-- The first argument bounds the number of steps.
+encode-within : ℕ → ℕ → List ℕ
+encode-within zero n = n ∷ []
+encode-within (suc k) n = cond (ltb n 128) (n ∷ []) ((128 + n % 128) ∷ encode-within k (n / 128))
+
+encode : ℕ → List ℕ
+encode n = encode-within n n
+
+decode : List ℕ → ℕ
+decode [] = 0
+decode (b ∷ bs) = cond (ltb b 128) b ((b - 128) + 128 * decode bs)
+
+-- What stands after the first number.
+rest : List ℕ → List ℕ
+rest [] = []
+rest (b ∷ bs) = cond (ltb b 128) bs (rest bs)
+
+bytes : List ℕ → Bool
+bytes [] = true
+bytes (b ∷ bs) = cond (ltb b 256) (bytes bs) false
+
+-- The three goals, for any bound that is large enough.
+decode-within : (k n : ℕ) (more : List ℕ) → n ≤ k → decode (encode-within k n ++ more) ≡ n
+unfolding encode-within decode
+decode-within zero n more h = grind
+decode-within (suc k) n more h = grind (λ (p : 128 ≤ n). decode-within k (n / 128) more omega)
+
+rest-within : (k n : ℕ) (more : List ℕ) → n ≤ k → rest (encode-within k n ++ more) ≡ more
+unfolding encode-within rest
+rest-within zero n more h = grind
+rest-within (suc k) n more h = grind (λ (p : 128 ≤ n). rest-within k (n / 128) more omega)
+
+bytes-within : (k n : ℕ) → n ≤ k → bytes (encode-within k n) ≡ true
+unfolding encode-within bytes
+bytes-within zero n h = grind
+bytes-within (suc k) n h = grind (λ (p : 128 ≤ n). bytes-within k (n / 128) omega)
+
+-- Goal 1: the number is read back.
+decode-encode : (n : ℕ) (more : List ℕ) → decode (encode n ++ more) ≡ n
+unfolding encode
+decode-encode n more = decode-within n n more omega
+
+-- Goal 2: nothing else is consumed.
+rest-encode : (n : ℕ) (more : List ℕ) → rest (encode n ++ more) ≡ more
+unfolding encode
+rest-encode n more = rest-within n n more omega
+
+-- Goal 3: only bytes are written.
+encode-bytes : (n : ℕ) → bytes (encode n) ≡ true
+unfolding encode
+encode-bytes n = bytes-within n n omega

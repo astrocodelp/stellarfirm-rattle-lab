@@ -1,0 +1,112 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+data Expr : Type 0 where
+  lit : ℕ → Expr
+  var : ℕ → Expr
+  plus : Expr → Expr → Expr
+  times : Expr → Expr → Expr
+  ifz : Expr → Expr → Expr → Expr
+
+data Instr : Type 0 where
+  push : ℕ → Instr
+  load : ℕ → Instr
+  add : Instr
+  mul : Instr
+  jump : ℕ → Instr
+  jumpnz : ℕ → Instr
+
+choose : ℕ → ℕ → ℕ → ℕ
+choose zero a b = a
+choose (suc n) a b = b
+
+eval : (ℕ → ℕ) → Expr → ℕ
+eval env (lit n) = n
+eval env (var x) = env x
+eval env (plus a b) = eval env a + eval env b
+eval env (times a b) = eval env a * eval env b
+eval env (ifz c a b) = choose (eval env c) (eval env a) (eval env b)
+
+size : List Instr → ℕ
+size [] = zero
+size (i ∷ is) = suc (size is)
+
+compile : Expr → List Instr
+compile (lit n) = push n ∷ []
+compile (var x) = load x ∷ []
+compile (plus a b) = compile a ++ (compile b ++ (add ∷ []))
+compile (times a b) = compile a ++ (compile b ++ (mul ∷ []))
+compile (ifz c a b) = compile c ++ (jumpnz (suc (size (compile a))) ∷ (compile a ++ (jump (size (compile b)) ∷ compile b)))
+
+-- The effect of an instruction that does not jump.
+step : (ℕ → ℕ) → Instr → List ℕ → List ℕ
+step env (push n) s = n ∷ s
+step env (load x) s = env x ∷ s
+step env add (b ∷ (a ∷ s)) = (a + b) ∷ s
+step env mul (b ∷ (a ∷ s)) = (a * b) ∷ s
+step env add [] = []
+step env add (b ∷ []) = b ∷ []
+step env mul [] = []
+step env mul (b ∷ []) = b ∷ []
+step env (jump n) s = s
+step env (jumpnz n) [] = []
+step env (jumpnz n) (x ∷ s) = s
+
+-- How many of the next instructions an instruction skips.
+skips : Instr → List ℕ → ℕ
+skips (push n) s = zero
+skips (load x) s = zero
+skips add s = zero
+skips mul s = zero
+skips (jump n) s = n
+skips (jumpnz n) [] = zero
+skips (jumpnz n) (x ∷ s) = choose x zero n
+
+-- The second argument counts the instructions that are still to be skipped.
+run : List Instr → ℕ → (ℕ → ℕ) → List ℕ → List ℕ
+run [] k env s = s
+run (i ∷ is) (suc k) env s = run is k env s
+run (i ∷ is) zero env s = run is (skips i s) env (step env i s)
+
+-- Skipping exactly the length of a prefix lands on what follows it.
+run-skip : (env : ℕ → ℕ) (is rest : List Instr) (s : List ℕ) → run (is ++ rest) (size is) env s ≡ run rest zero env s
+unfolding run size
+run-skip env [] rest s = refl
+run-skip env (i ∷ is) rest s = run-skip env is rest s
+
+-- The same, skipping one further instruction after the prefix.
+run-skip-suc : (env : ℕ → ℕ) (is : List Instr) (j : Instr) (rest : List Instr) (s : List ℕ) → run (is ++ (j ∷ rest)) (suc (size is)) env s ≡ run rest zero env s
+unfolding run size
+run-skip-suc env [] j rest s = refl
+run-skip-suc env (i ∷ is) j rest s = run-skip-suc env is j rest s
+
+-- The code after the condition of an ifz, given that both branches are correct.
+run-branch : (env : ℕ → ℕ) (ca cb rest : List Instr) (va vb : ℕ) (s : List ℕ) → ((tail : List Instr) → run (ca ++ tail) zero env s ≡ run tail zero env (va ∷ s)) → run (cb ++ rest) zero env s ≡ run rest zero env (vb ∷ s) → (n : ℕ) → run (jumpnz (suc (size ca)) ∷ (ca ++ (jump (size cb) ∷ (cb ++ rest)))) zero env (n ∷ s) ≡ run rest zero env (choose n va vb ∷ s)
+unfolding run skips step choose
+run-branch env ca cb rest va vb s ha hb zero = ha (jump (size cb) ∷ (cb ++ rest)) ∙ run-skip env cb rest (va ∷ s)
+run-branch env ca cb rest va vb s ha hb (suc n) = run-skip-suc env ca (jump (size cb)) (cb ++ rest) s ∙ hb
+
+-- Running the code of an expression pushes its value and continues with what follows.
+run-compile : (env : ℕ → ℕ) (e : Expr) (rest : List Instr) (s : List ℕ) → run (compile e ++ rest) zero env s ≡ run rest zero env (eval env e ∷ s)
+unfolding compile eval run skips step
+run-compile env (lit n) rest s = refl
+run-compile env (var x) rest s = refl
+run-compile env (plus a b) rest s =
+  ap (λ is. run is zero env s) (append_assoc (compile a) (compile b ++ (add ∷ [])) rest ∙ ap (λ is. compile a ++ is) (append_assoc (compile b) (add ∷ []) rest))
+    ∙ run-compile env a (compile b ++ (add ∷ rest)) s
+    ∙ run-compile env b (add ∷ rest) (eval env a ∷ s)
+run-compile env (times a b) rest s =
+  ap (λ is. run is zero env s) (append_assoc (compile a) (compile b ++ (mul ∷ [])) rest ∙ ap (λ is. compile a ++ is) (append_assoc (compile b) (mul ∷ []) rest))
+    ∙ run-compile env a (compile b ++ (mul ∷ rest)) s
+    ∙ run-compile env b (mul ∷ rest) (eval env a ∷ s)
+run-compile env (ifz c a b) rest s =
+  ap (λ is. run is zero env s) (append_assoc (compile c) (jumpnz (suc (size (compile a))) ∷ (compile a ++ (jump (size (compile b)) ∷ compile b))) rest ∙ ap (λ is. compile c ++ (jumpnz (suc (size (compile a))) ∷ is)) (append_assoc (compile a) (jump (size (compile b)) ∷ compile b) rest))
+    ∙ run-compile env c (jumpnz (suc (size (compile a))) ∷ (compile a ++ (jump (size (compile b)) ∷ (compile b ++ rest)))) s
+    ∙ run-branch env (compile a) (compile b) rest (eval env a) (eval env b) s (λ tail. run-compile env a tail s) (run-compile env b rest s) (eval env c)
+
+-- Goal: compiled code computes the value of the expression.
+compile-correct : (env : ℕ → ℕ) (e : Expr) → run (compile e) zero env [] ≡ eval env e ∷ []
+unfolding run
+compile-correct env e =
+  ap (λ is. run is zero env []) (sym (append-nil (compile e))) ∙ run-compile env e [] []

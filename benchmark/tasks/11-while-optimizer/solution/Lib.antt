@@ -1,0 +1,225 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
+from native.Bool use eqb
+from std.Bool use cond
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+data Expr : Type 0 where
+  lit : ℕ → Expr
+  var : ℕ → Expr
+  plus : Expr → Expr → Expr
+  minus : Expr → Expr → Expr
+
+data Program : Type 0 where
+  skip : Program
+  assign : ℕ → Expr → Program
+  seq : Program → Program → Program
+  branch : Expr → Program → Program → Program
+  while : Expr → Program → Program
+
+eval : Expr → (ℕ → ℕ) → ℕ
+eval (lit n) s = n
+eval (var x) s = s x
+eval (plus a b) s = eval a s + eval b s
+eval (minus a b) s = eval a s - eval b s
+
+update : ℕ → ℕ → (ℕ → ℕ) → ℕ → ℕ
+update x n s y = cond (eqb y x) n (s y)
+
+choose : {A : Type 0} → ℕ → A → A → A
+choose zero a b = a
+choose (suc n) a b = b
+
+andthen : Option (ℕ → ℕ) → ((ℕ → ℕ) → Option (ℕ → ℕ)) → Option (ℕ → ℕ)
+andthen none f = none
+andthen (some s) f = f s
+
+-- `none`: the fuel ran out. A branch or a loop takes 0 for false.
+exec : ℕ → Program → (ℕ → ℕ) → Option (ℕ → ℕ)
+exec zero p s = none
+exec (suc n) skip s = some s
+exec (suc n) (assign x e) s = some (update x (eval e s) s)
+exec (suc n) (seq p q) s = andthen (exec n p s) (exec n q)
+exec (suc n) (branch e p q) s = choose (eval e s) (exec n q s) (exec n p s)
+exec (suc n) (while e p) s = choose (eval e s) (some s) (andthen (exec n p s) (exec n (while e p)))
+
+fold-plus : Expr → Expr → Expr
+fold-plus (lit m) (lit n) = lit (m + n)
+fold-plus a b = plus a b
+
+fold : Expr → Expr
+fold (lit n) = lit n
+fold (var x) = var x
+fold (plus a b) = fold-plus (fold a) (fold b)
+fold (minus a b) = minus (fold a) (fold b)
+
+smart-seq : Program → Program → Program
+smart-seq skip q = q
+smart-seq p skip = p
+smart-seq p q = seq p q
+
+smart-branch : Expr → Program → Program → Program
+smart-branch (lit zero) p q = q
+smart-branch (lit (suc n)) p q = p
+smart-branch e p q = branch e p q
+
+smart-while : Expr → Program → Program
+smart-while (lit zero) p = skip
+smart-while e p = while e p
+
+optimize : Program → Program
+optimize skip = skip
+optimize (assign x e) = assign x (fold e)
+optimize (seq p q) = smart-seq (optimize p) (optimize q)
+optimize (branch e p q) = smart-branch (fold e) (optimize p) (optimize q)
+optimize (while e p) = smart-while (fold e) (optimize p)
+
+fold-plus-correct : (a b : Expr) (s : ℕ → ℕ) → eval (fold-plus a b) s ≡ eval a s + eval b s
+unfolding fold-plus eval
+fold-plus-correct (lit m) (lit n) s = refl
+fold-plus-correct (lit m) (var y) s = refl
+fold-plus-correct (lit m) (plus c d) s = refl
+fold-plus-correct (lit m) (minus c d) s = refl
+fold-plus-correct (var x) b s = refl
+fold-plus-correct (plus c d) b s = refl
+fold-plus-correct (minus c d) b s = refl
+
+fold-correct : (e : Expr) (s : ℕ → ℕ) → eval (fold e) s ≡ eval e s
+unfolding fold eval
+fold-correct (lit n) s = refl
+fold-correct (var x) s = refl
+fold-correct (plus a b) s =
+    fold-plus-correct (fold a) (fold b) s
+    ∙ ap (λ k. k + eval (fold b) s) (fold-correct a s)
+    ∙ ap (λ k. eval a s + k) (fold-correct b s)
+fold-correct (minus a b) s =
+    ap (λ k. k - eval (fold b) s) (fold-correct a s) ∙ ap (λ k. eval a s - k) (fold-correct b s)
+
+andthen-inv : (m : Option (ℕ → ℕ)) (f : (ℕ → ℕ) → Option (ℕ → ℕ)) (t : ℕ → ℕ)
+    → andthen m f ≡ some t
+    → (u : ℕ → ℕ) × (m ≡ some u) × (f u ≡ some t)
+unfolding andthen
+andthen-inv none f t h = grind
+andthen-inv (some u) f t h = (u, refl, h)
+
+andthen-intro : (m : Option (ℕ → ℕ)) (f : (ℕ → ℕ) → Option (ℕ → ℕ)) (u t : ℕ → ℕ)
+    → m ≡ some u
+    → f u ≡ some t
+    → andthen m f ≡ some t
+unfolding andthen
+andthen-intro m f u t h k = rw h k
+
+choose-map : (c : ℕ) (a a' b b' : Option (ℕ → ℕ)) (t : ℕ → ℕ)
+    → (a ≡ some t → a' ≡ some t)
+    → (b ≡ some t → b' ≡ some t)
+    → choose c a b ≡ some t
+    → choose c a' b' ≡ some t
+unfolding choose
+choose-map zero a a' b b' t f g h = f h
+choose-map (suc c) a a' b b' t f g h = g h
+
+exec-mono : (n : ℕ) (p : Program) (s t : ℕ → ℕ) → exec n p s ≡ some t → exec (suc n) p s ≡ some t
+unfolding exec
+exec-mono zero p s t h = grind
+exec-mono (suc n) skip s t h = h
+exec-mono (suc n) (assign x e) s t h = h
+exec-mono (suc n) (seq p q) s t h =
+    let r = andthen-inv (exec n p s) (exec n q) t h in
+    andthen-intro (exec (suc n) p s) (exec (suc n) q) r.0 t (exec-mono n p s r.0 r.1)
+      (exec-mono n q r.0 t r.2)
+exec-mono (suc n) (branch e p q) s t h =
+    choose-map (eval e s) (exec n q s) (exec (suc n) q s) (exec n p s) (exec (suc n) p s) t
+      (exec-mono n q s t) (exec-mono n p s t) h
+exec-mono (suc n) (while e p) s t h =
+    choose-map (eval e s) (some s) (some s) (andthen (exec n p s) (exec n (while e p)))
+      (andthen (exec (suc n) p s) (exec (suc n) (while e p))) t (λ k. k)
+      (λ k.
+        let r = andthen-inv (exec n p s) (exec n (while e p)) t k in
+        andthen-intro (exec (suc n) p s) (exec (suc n) (while e p)) r.0 t (exec-mono n p s r.0 r.1)
+          (exec-mono n (while e p) r.0 t r.2))
+      h
+
+skip-inv : (n : ℕ) (s t : ℕ → ℕ) → exec n skip s ≡ some t → s ≡ t
+unfolding exec
+skip-inv zero s t h = grind
+skip-inv (suc n) s t h = cc h
+
+smart-seq-correct : (n : ℕ) (p q : Program) (s u t : ℕ → ℕ)
+    → exec n p s ≡ some u
+    → exec n q u ≡ some t
+    → exec (suc n) (smart-seq p q) s ≡ some t
+unfolding smart-seq exec
+smart-seq-correct n skip q s u t h k = exec-mono n q s t (rw (skip-inv n s u h) k)
+smart-seq-correct n p skip s u t h k = exec-mono n p s t (rw (sym (skip-inv n u t k)) h)
+smart-seq-correct n p q s u t h k = andthen-intro (exec n p s) (exec n q) u t h k
+
+smart-branch-correct : (n : ℕ) (e : Expr) (p q : Program) (s t : ℕ → ℕ)
+    → choose (eval e s) (exec n q s) (exec n p s) ≡ some t
+    → exec (suc n) (smart-branch e p q) s ≡ some t
+unfolding smart-branch exec eval choose
+smart-branch-correct n (lit zero) p q s t h = exec-mono n q s t h
+smart-branch-correct n (lit (suc m)) p q s t h = exec-mono n p s t h
+smart-branch-correct n (var x) p q s t h = h
+smart-branch-correct n (plus a b) p q s t h = h
+smart-branch-correct n (minus a b) p q s t h = h
+
+smart-while-zero : (n : ℕ) (e : Expr) (p : Program) (s : ℕ → ℕ)
+    → eval e s ≡ 0
+    → exec (suc n) (smart-while e p) s ≡ some s
+unfolding smart-while exec eval choose
+smart-while-zero n (lit zero) p s h = refl
+smart-while-zero n (lit (suc m)) p s h = absurd omega
+smart-while-zero n (var x) p s h = rw h refl
+smart-while-zero n (plus a b) p s h = rw h refl
+smart-while-zero n (minus a b) p s h = rw h refl
+
+smart-while-suc :
+    (e : Expr) (p : Program) (s : ℕ → ℕ) (k : ℕ) → eval e s ≡ suc k → smart-while e p ≡ while e p
+unfolding smart-while eval
+smart-while-suc (lit zero) p s k h = absurd omega
+smart-while-suc (lit (suc m)) p s k h = refl
+smart-while-suc (var x) p s k h = refl
+smart-while-suc (plus a b) p s k h = refl
+smart-while-suc (minus a b) p s k h = refl
+
+-- Goal: the optimizer keeps every result.
+optimize-correct :
+    (n : ℕ) (p : Program) (s t : ℕ → ℕ) → exec n p s ≡ some t → exec n (optimize p) s ≡ some t
+unfolding exec optimize choose
+optimize-correct zero p s t h = grind
+optimize-correct (suc n) skip s t h = h
+optimize-correct (suc n) (assign x e) s t h = rw (fold-correct e s) h
+optimize-correct (suc n) (seq p q) s t h =
+    let r = andthen-inv (exec n p s) (exec n q) t h in
+    smart-seq-correct n (optimize p) (optimize q) s r.0 t (optimize-correct n p s r.0 r.1)
+      (optimize-correct n q r.0 t r.2)
+optimize-correct (suc n) (branch e p q) s t h =
+    smart-branch-correct n (fold e) (optimize p) (optimize q) s t (
+      rw (fold-correct e s) (
+        choose-map (eval e s) (exec n q s) (exec n (optimize q) s) (exec n p s)
+          (exec n (optimize p) s) t (optimize-correct n q s t) (optimize-correct n p s t) h))
+optimize-correct (suc n) (while e p) s t h =
+    go (eval e s) refl h (optimize-correct n p s) λ u. optimize-correct n (while e p) u t
+  where
+    go : (c : ℕ)
+        → eval e s ≡ c
+        → choose c (some s) (andthen (exec n p s) (exec n (while e p))) ≡ some t
+        → ((u : ℕ → ℕ) → exec n p s ≡ some u → exec n (optimize p) s ≡ some u)
+        → ((u : ℕ → ℕ) → exec n (while e p) u ≡ some t → exec n (optimize (while e p)) u ≡ some t)
+        → exec (suc n) (smart-while (fold e) (optimize p)) s ≡ some t
+    go zero z k body loop = smart-while-zero n (fold e) (optimize p) s (fold-correct e s ∙ z) ∙ k
+    go (suc c) z k body loop =
+        let v = fold-correct e s ∙ z in
+        let w = smart-while-suc (fold e) (optimize p) s c v in
+        let r = andthen-inv (exec n p s) (exec n (while e p)) t k in
+        let next : exec n (while (fold e) (optimize p)) r.0 ≡ some t =
+          sym (ap (λ q. exec n q r.0) w) ∙ loop r.0 r.2 in
+        let done : exec (suc n) (while (fold e) (optimize p)) s ≡ some t =
+          ap
+            (λ j.
+              choose j (some s)
+                (andthen (exec n (optimize p) s) (exec n (while (fold e) (optimize p)))))
+            v
+          ∙ andthen-intro (exec n (optimize p) s) (exec n (while (fold e) (optimize p))) r.0 t
+              (body r.0 r.1) next in
+        ap (λ q. exec (suc n) q s) w ∙ done
