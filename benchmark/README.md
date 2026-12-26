@@ -122,16 +122,20 @@ Results from 26 December 2026, with three trials of each of the five tasks:
 
 | Model | AnTT through `antt-mcp` | Solved | Median time | Mean cost |
 |---|---|---|---|---|
-| Claude Haiku 5.5 | yes | 15/15 | 16s | $0.005 |
-| Claude Haiku 5.5 | no | 15/15 | 31s | $0.007 |
-| Claude Sonnet 5.6 | yes | 15/15 | 11s | $0.067 |
-| Claude Sonnet 5.6 | no | 15/15 | 20s | $0.081 |
-| Claude Opus 5.6 | yes | 15/15 | 14s | $0.149 |
-| Claude Opus 5.6 | no | 15/15 | 26s | $0.313 |
+| Claude Haiku 5.5 | yes | 15/15 | 17s | $0.005 |
+| Claude Haiku 5.5 | no | 14/15 | 23s | $0.014 |
+| Claude Sonnet 5.6 | yes | 15/15 | 12s | $0.084 |
+| Claude Sonnet 5.6 | no | 15/15 | 16s | $0.144 |
+| Claude Opus 5.6 | yes | 15/15 | 15s | $0.172 |
+| Claude Opus 5.6 | no | 15/15 | 19s | $0.424 |
 
 Every run is in [results/2026-12-26-claude.json](results/2026-12-26-claude.json).
 
-**These tasks are too easy to compare models.** Every run succeeded, with or without the checker, so the pass rate says nothing about which model is better or whether the checker makes agents more capable. **Do not compare the times or costs.** In 23 of these runs, mostly without the checker, the harness wrongly refused reads of library files. That is fixed, and a rerun will replace this table.
+**These tasks are too easy to compare models.** 89 of 90 runs succeeded, so the pass rate does not show which model is better or whether the checker lets agents solve more. The one failure was a scope error in `tree-mirror` that `antt check` reports at once.
+
+Runs with the checker had lower median times and mean costs for all three models. The sample is small and four agents ran at once, so treat the size of that difference as rough. Costs are what Claude Code reports at API prices.
+
+These results replace an earlier set from the same day, in which the harness wrongly refused some reads of library files.
 
 How it is kept fair:
 
