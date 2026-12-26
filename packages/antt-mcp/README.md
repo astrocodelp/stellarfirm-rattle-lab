@@ -1,4 +1,4 @@
-# @stellarfirm/antt-mcp
+# @stellarfirm.ai/antt-mcp
 
 An MCP server for [AnTT](https://github.com/anthropics/rattle/tree/main/antt), the dependent type theory and proof assistant used by Rattle.
 
@@ -22,7 +22,7 @@ You need an `antt` executable. The package does not include one; build it with `
   "mcpServers": {
     "antt": {
       "command": "npx",
-      "args": ["-y", "@stellarfirm/antt-mcp"],
+      "args": ["-y", "@stellarfirm.ai/antt-mcp"],
       "env": {
         "ANTT_BIN": "/absolute/path/to/antt",
         "ANTT_WORKSPACE_ROOT": "/absolute/path/to/project"

@@ -1,10 +1,10 @@
 {
-  "name": "@stellarfirm/antt-mcp",
+  "name": "@stellarfirm.ai/antt-mcp",
   "version": "0.1.0",
   "description": "MCP server that lets agents check AnTT proofs and inspect Rattle's proof assistant.",
   "type": "module",
   "bin": {
-    "antt-mcp": "./dist/index.js"
+    "antt-mcp": "dist/index.js"
   },
   "files": [
     "dist"
