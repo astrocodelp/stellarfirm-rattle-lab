@@ -5,6 +5,8 @@ coverage/
 *.log
 benchmark/results/*.json
 !benchmark/results/.gitkeep
+!benchmark/results/2026-12-26-claude.json
+!benchmark/results/2026-12-26-claude-expert.json
 .env
 .env.*
-!.env.example!benchmark/results/2026-12-26-claude.json
+!.env.example
