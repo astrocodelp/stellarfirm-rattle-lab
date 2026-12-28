@@ -55,4 +55,4 @@ With 48 runs in a group, a small difference can be missed. "No clear difference"
 
 - One model, six tasks, and all of them public.
 - We know from the earlier runs which tasks Haiku fails, but we kept all six.
-- Trial runs of the harness, on `nat-add-zero`, `merge-sort` and `while-optimizer`, came before this plan. They don't count. Haiku solved all seven of its first attempts at the two hard tasks there, more than the earlier runs led us to expect. That is why part 1 has a rule for stopping.
+- Trial runs of the harness, on `nat-add-zero`, `merge-sort` and `while-optimizer`, came before this plan. They don't count. Haiku solved all ten of its first attempts at the two hard tasks there, more than the earlier runs led us to expect. That is why part 1 has a rule for stopping.
