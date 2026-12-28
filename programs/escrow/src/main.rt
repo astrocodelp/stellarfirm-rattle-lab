@@ -83,7 +83,10 @@ impl Escrow {
             (ticket : types.Ticket) → result ≡ Some ticket →
               (ticket.amount ≡ amount) × (self.new ≡ (self.old.0 + amount , self.old.1 , self.old.2))
         }
-        ensures refused { result ≡ None → self.new ≡ self.old }
+        ensures refused {
+            result ≡ None →
+              (self.new ≡ self.old) × (2 ^ 32 ≤ self.old.0 + self.old.1 + self.old.2 + amount)
+        }
     {
         match self.taken.checked_add(amount) {
             Some(taken) => {
@@ -106,7 +109,8 @@ impl Escrow {
                 × (self.new.2 ≡ self.old.2 + out)
         }
         ensures returned {
-            (back : types.Ticket) → result ≡ Err back → (back ≡ ticket) × (self.new ≡ self.old)
+            (back : types.Ticket) → result ≡ Err back →
+              (back ≡ ticket) × (self.new ≡ self.old) × (self.old.0 < ticket.amount)
         }
     {
         if ticket.amount > self.held {
@@ -125,7 +129,8 @@ impl Escrow {
 /// The sum of the amounts, or `None` if it doesn't fit.
 #[total]
 pub fn sum(amounts: &[u32]) -> Option<u32>
-    ensures { (all : ℕ) → result ≡ Some all → all ≡ specs.total amounts.now }
+    ensures exact { (all : ℕ) → result ≡ Some all → all ≡ specs.total amounts.now }
+    ensures too_large { result ≡ None → 2 ^ 32 ≤ specs.total amounts.now }
 {
     let mut sum: u32 = 0;
     for &amount in amounts {
