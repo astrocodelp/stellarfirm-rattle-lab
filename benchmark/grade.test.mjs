@@ -57,3 +57,8 @@ test("allows the line breaks that antt fmt makes", () => {
   assert.deepEqual(integrityViolations(long, wrapped), []);
   assert.notDeepEqual(integrityViolations(long, wrapped.replace("(some s)\n", "none\n")), []);
 });
+
+test("a lemma may have a name that starts with a keyword", () => {
+  assert.deepEqual(integrityViolations(starter, `${solved}\nmod-small : Nat\nmod-small = zero\n`), []);
+  assert.notDeepEqual(integrityViolations(starter, `${solved}\nmod Hidden where\n`), []);
+});

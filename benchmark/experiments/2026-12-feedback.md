@@ -56,3 +56,14 @@ With 48 runs in a group, a small difference can be missed. "No clear difference"
 - One model, six tasks, and all of them public.
 - We know from the earlier runs which tasks Haiku fails, but we kept all six.
 - Trial runs of the harness, on `nat-add-zero`, `merge-sort` and `while-optimizer`, came before this plan. They don't count. Haiku solved all ten of its first attempts at the two hard tasks there, more than the earlier runs led us to expect. That is why part 1 has a rule for stopping.
+
+## Changes after the start
+
+**After part 1, before part 2 (28 December 2026).** The grader had a bug: it refused a lemma whose name starts with a keyword, such as `mod-small`, as if it were the keyword `mod`. It is fixed, and all submissions of part 1 were graded again.
+
+- One `review` run at `varint-round-trip` had been right from its first attempt and was marked as failed. It now counts as solved, which takes `review` from 15 to 16 of 18.
+- One `message` run at the same task was told twice that such a name is not allowed. Its proof was right at the third attempt, and the bug made it go on to a fourth. It is solved either way, and we keep it.
+- 11 of the 54 first attempts failed (12 before the fix), so part 2 goes ahead.
+- The results published on 26 December do not change under the fixed grader.
+
+We had seen the results of part 1 for each group when we fixed this. The fix helps the group that we expected to do worst. Nothing else in the plan changes.

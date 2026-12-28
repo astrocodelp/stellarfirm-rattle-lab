@@ -4,7 +4,7 @@
  */
 
 const IMPORT = /^from\s+(\S+)\s+use\s+(.*)$/;
-const FORBIDDEN = /^\s*(?:pub\s+)?(axiom|postulate|notation|syntax|infix[lr]?|macro|mod)\b/;
+const FORBIDDEN = /^\s*(?:pub\s+)?(axiom|postulate|notation|syntax|infix[lr]?|macro|mod)(?=\s|$)/;
 
 function significantLines(text) {
   return text
