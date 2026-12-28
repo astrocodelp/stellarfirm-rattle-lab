@@ -67,3 +67,41 @@ With 48 runs in a group, a small difference can be missed. "No clear difference"
 - The results published on 26 December do not change under the fixed grader.
 
 We had seen the results of part 1 for each group when we fixed this. The fix helps the group that we expected to do worst. Nothing else in the plan changes.
+
+## Results
+
+All 144 runs finished on 28 December 2026, for $35.99. No run was left out or repeated, and none reached a limit. The data, with every file and reply, is in [results/2026-12-28-haiku-feedback.json](../results/2026-12-28-haiku-feedback.json). `python3 benchmark/experiments/2026-12-feedback.py` prints the numbers below.
+
+| Group | Solved | Solved after a failed first attempt | Mean cost | Cost for each solved task |
+|---|---|---|---|---|
+| `review` | 38/48 | 3/11 | $0.317 | $0.400 |
+| `verdict` | 38/48 | 1/11 | $0.218 | $0.275 |
+| `message` | 48/48 | 11/11 | $0.215 | $0.215 |
+
+1. `message` against `review`: p = 0.0010. Under 0.025, so a difference.
+2. `message` against `verdict`: p = 0.0004. Under 0.025, so a difference.
+
+First attempts were right in 111 of 144 runs, and each group happened to start with 11 failures. With the message, seven of those were solved at the second attempt and four at the third.
+
+| Task | `review` | `verdict` | `message` |
+|---|---|---|---|
+| `compiler-jumps` | 7/8 | 8/8 | 8/8 |
+| `merge-sort` | 4/8 | 2/8 | 8/8 |
+| `binary-multiplier` | 7/8 | 8/8 | 8/8 |
+| `varint-round-trip` | 7/8 | 7/8 | 8/8 |
+| `search-tree-delete` | 5/8 | 6/8 | 8/8 |
+| `while-optimizer` | 8/8 | 7/8 | 8/8 |
+
+`review` broke a right proof in two runs and didn't mend it. If any solved attempt counts, `review` has 40/48, and `message` is still ahead (p = 0.0045).
+
+### How to read the `verdict` group
+
+**Its agents mostly didn't try again.** After a rejection they changed the file 3 times out of 43. Nearly every reply asks for the checker's output, such as "I can't fix this blind". Agents in `review` changed a wrong file 10 times out of 39, and agents in `message` 15 out of 15.
+
+So the second comparison shows that Haiku, told only that its proof is wrong, stops and asks. It doesn't show how well it would do if it kept guessing. We didn't foresee this, and another wording of the message could change it.
+
+### What this doesn't show
+
+- It is one model and six tasks, and `merge-sort` alone has 10 of the 20 failed runs.
+- The messages come from AnTT, which names a place and often a likely cause. A checker with worse messages may help less.
+- The harness sent the message here. In our earlier runs, agents called the checker themselves.

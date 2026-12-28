@@ -151,6 +151,18 @@ What to keep in mind:
 - **The first grading was wrong.** It marked seven correct proofs by Haiku as failures, all with the checker, because `antt fmt` had written `x ∷ []` as `[ x ]` in the given definitions. Both texts are now compared in the layout of `antt fmt`, and `--regrade` graded the same submissions again.
 - In 13 runs without the checker, one search outside the allowed folders was refused. All 13 solved their task.
 
+### Do the messages help, or only another try?
+
+In a second experiment, Claude Haiku 5.5 got no checker, but one message each time it stopped, for up to five attempts. The [rules](experiments/2026-12-feedback.md) were published before the first of its 144 runs.
+
+| What the agent was told | Solved | Cost for each solved task |
+|---|---|---|
+| "Review your proof again" | 38/48 | $0.400 |
+| Only that AnTT rejected it | 38/48 | $0.275 |
+| AnTT's full output | 48/48 | $0.215 |
+
+The full output did better than both others (p = 0.001 and p = 0.0004). Agents that were told only "rejected" rarely tried again: they asked for the output. The [results](experiments/2026-12-feedback.md#results) say what that means and what it doesn't.
+
 ### Tasks 1 to 5: lemmas named
 
 | Model | AnTT through `antt-mcp` | Solved | Median time | Mean cost |

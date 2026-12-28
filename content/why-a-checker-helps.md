@@ -1,8 +1,8 @@
 # Why a proof checker made AI agents more reliable and cheaper
 
-In our benchmark, agents that could run a proof checker solved 54 of 54 tasks. Agents without it solved 48 of 54 and cost about twice as much. The test is small, so this page looks at what the data supports and what it doesn't.
+In our benchmark, agents that could run a proof checker solved 54 of 54 tasks. Agents without it solved 48 of 54 and cost about twice as much. A second experiment shows that the error messages matter, and not only the chance to try again. Both tests are small, so this page also says what they don't show.
 
-The numbers come from [the 108 published runs](https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/benchmark/results/2026-12-26-claude-expert.json). The file holds each run's cost, turns, tool calls and submitted proof. We wrote the benchmark and ran it, and nobody else has repeated it yet.
+The first numbers come from [the 108 published runs](https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/benchmark/results/2026-12-26-claude-expert.json). The file holds each run's cost, turns, tool calls and submitted proof. We wrote the benchmark and ran it, and nobody else has repeated it yet.
 
 ## Tests and proofs
 
@@ -49,7 +49,7 @@ This is the best objection, and the data answers part of it.
 
 **It wasn't extra turns overall.** The median was 15.5 turns with the checker and 15 without. Sonnet and Opus took fewer turns with it.
 
-**For Haiku, more tries may be part of it.** It took more turns with the checker, 20.5 against 15, and Haiku is where most of the gain in the pass rate is. This experiment can't say whether the error messages helped, or whether being told "not done yet" was enough.
+**For Haiku, more tries may be part of it.** It took more turns with the checker, 20.5 against 15, and Haiku is where most of the gain in the pass rate is. These runs can't say whether the error messages helped, or whether another try was enough. That is why we ran the second experiment below.
 
 **We don't know why it was cheaper.** Agents with the checker made more edits, with a median of 5 against 2, and still cost less. One explanation is that checking a proof by reading it takes a lot of reasoning, and a tool call replaces that. We didn't record tokens by type, so this is a guess.
 
@@ -74,24 +74,27 @@ These tasks are proofs about small programs. They are not features in a real cod
 
 The cheaper lesson applies without any proofs: give an agent a fast check that names the exact line, and don't accept "done" until it passes. We expect type checkers and good tests to help in the same way, but we haven't measured that.
 
-## The next experiment
+## Then we tested the explanation
 
-**The claim to test:** the content of the error messages helps, and not only the chance to try again.
+The first runs left one question open: does the error message help, or only the chance to try again?
 
-Haiku gets the six tasks again. Each time it stops, it gets one message, for up to five attempts. There are three groups:
+So Haiku got the same six tasks, without the checker. Each time it stopped, it got one message, for up to five attempts. [The rules](https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/benchmark/experiments/2026-12-feedback.md) were public before the first of the 144 runs, with the results that would prove us wrong.
 
-| Group | What the agent is told after each attempt |
-|---|---|
-| Review | "Review your proof again." It never learns whether the proof is right. |
-| Verdict | Only that AnTT rejected it. |
-| Message | AnTT's full error message. |
+| What the agent was told | Solved | Fixed after a wrong first attempt | Cost for each solved task |
+|---|---|---|---|
+| "Review your proof again" | 38/48 | 3 of 11 | $0.400 |
+| Only that it was rejected | 38/48 | 1 of 11 | $0.275 |
+| The checker's full message | 48/48 | 11 of 11 | $0.215 |
 
-That is up to 144 runs. [The rules](https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/benchmark/experiments/2026-12-feedback.md) were published before the first one, with the tests that we use and a point where we stop if the tasks turn out to be too easy.
+**The message made the difference.** With it, every wrong first attempt was fixed, seven at the second try and four at the third. The tests that we chose beforehand give p = 0.001 against reviewing, and p = 0.0004 against the bare rejection.
 
-**What would prove us wrong:**
+**Reviewing cost more and sometimes did harm.** In two runs, the agent had a correct proof, reviewed it, and left a broken one.
 
-- If the message group doesn't solve clearly more than the review group, we have no evidence that the checker does more than trying again.
-- If it doesn't beat the verdict group in solved tasks or in cost, we have no evidence that the text of the messages helps.
+**"Rejected" on its own made the agents stop.** They changed their file after only 3 of 43 rejections. Mostly they asked for the error: "I can't fix this blind." So we can't say how well Haiku would do if it kept guessing. We can say that a bare "it failed" got almost nothing out of it.
+
+It is still one model and six tasks, and half of the failed runs are merge sort. We also found and fixed a bug in our grader halfway through. It had counted against the review group, and [the record](https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/benchmark/experiments/2026-12-feedback.md#changes-after-the-start) says what changed. All [the data](https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/benchmark/results/2026-12-28-haiku-feedback.json) is public.
+
+If you build tools for agents, send them the whole error, with the line. "Failed" isn't enough.
 
 ---
 
