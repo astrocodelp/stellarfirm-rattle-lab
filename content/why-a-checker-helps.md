@@ -78,23 +78,20 @@ The cheaper lesson applies without any proofs: give an agent a fast check that n
 
 **The claim to test:** the content of the error messages helps, and not only the chance to try again.
 
-Run Haiku on the six tasks, ten times each, in four groups with the same limit on cost:
+Haiku gets the six tasks again. Each time it stops, it gets one message, for up to five attempts. There are three groups:
 
-| Group | What the agent gets after each attempt |
+| Group | What the agent is told after each attempt |
 |---|---|
-| A | Nothing. It stops when it wants, as in our runs without the checker. |
-| B | "Review your proof again", until the money is used up. |
-| C | Only "accepted" or "rejected". |
-| D | The full error message. |
+| Review | "Review your proof again." It never learns whether the proof is right. |
+| Verdict | Only that AnTT rejected it. |
+| Message | AnTT's full error message. |
 
-That is 240 runs. At the costs above it would take roughly $25 to $60. The rules, the limit and the analysis get published before the first run, and results are compared within each task.
+That is up to 144 runs. [The rules](https://github.com/astrocodelp/stellarfirm-rattle-lab/blob/main/benchmark/experiments/2026-12-feedback.md) were published before the first one, with the tests that we use and a point where we stop if the tasks turn out to be too easy.
 
 **What would prove us wrong:**
 
-- If B solves as many tasks as D, trying again is enough and the checker isn't what helps.
-- If C does as well as D in both solved tasks and cost, knowing that a proof is wrong is enough, and the messages add nothing.
-
-If C and D both solve everything, the pass rate can't separate them. Then only cost can, and the pass rate question needs harder tasks.
+- If the message group doesn't solve clearly more than the review group, we have no evidence that the checker does more than trying again.
+- If it doesn't beat the verdict group in solved tasks or in cost, we have no evidence that the text of the messages helps.
 
 ---
 

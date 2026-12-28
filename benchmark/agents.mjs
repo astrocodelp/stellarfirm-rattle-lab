@@ -10,9 +10,14 @@
  * The "no-checker" condition removes the MCP server, so the agent has to write the proof
  * from the guide and the library alone.
  *
+ * "review", "verdict" and "message" start like "no-checker". Each time the agent stops, its
+ * file is graded and it gets one more message, up to --attempts: a request to review the proof,
+ * only that AnTT rejected it, or AnTT's output. The last two end once the proof is solved.
+ *
  * Usage:
  *   ANTT_BIN=/path/to/antt node agents.mjs --models haiku,sonnet [--trials 3]
  *     [--conditions checker,no-checker] [--task ID,ID] [--jobs 3] [--budget 1] [--timeout 900] [--out results/name.json]
+ *     [--attempts 5] [--max-total USD]    no new run starts once the runs so far have cost this much
  *   ANTT_BIN=/path/to/antt node agents.mjs --regrade results/name.json    grades kept submissions again
  */
 
@@ -34,6 +39,8 @@ const { values: opts } = parseArgs({
     jobs: { type: "string", default: "3" },
     budget: { type: "string", default: "1" },
     timeout: { type: "string", default: "900" },
+    attempts: { type: "string", default: "5" },
+    "max-total": { type: "string", default: "Infinity" },
     out: { type: "string", default: path.join(here, "results", "agents.json") },
     transcripts: { type: "string" },
     regrade: { type: "string" }
@@ -68,7 +75,8 @@ function guideText() {
 }
 const guide = guideText();
 
-const CONDITIONS = ["checker", "no-checker"];
+const FEEDBACK = ["review", "verdict", "message"];
+const CONDITIONS = ["checker", "no-checker", ...FEEDBACK];
 const conditions = opts.conditions.split(",");
 const unknown = conditions.find((condition) => !CONDITIONS.includes(condition));
 if (unknown !== undefined) {
@@ -130,15 +138,34 @@ function grade(task, submission) {
       timeout: 300_000,
       env: { ...process.env, TERM: "dumb" }
     });
-    return { accepted: check.status === 0, exitCode: check.status, violations };
+    return {
+      graded: { accepted: check.status === 0, exitCode: check.status, violations },
+      solved: check.status === 0 && violations.length === 0,
+      output: `${check.stdout}${check.stderr}`.replaceAll(`${dir}/`, "")
+    };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
-function runClaude(model, prompt, cwd, configFile) {
+/** What the agent is told after an attempt, or null if the run is over. */
+function feedback(condition, attempts, result) {
+  if (!FEEDBACK.includes(condition) || attempts >= Number(opts.attempts)) return null;
+  if (condition === "review") return "Review your proof in src/Lib.antt again and fix anything that is wrong.";
+  if (result.solved) return null;
+  const verdict = "AnTT checked src/Lib.antt and rejected it. Fix the proof.";
+  if (condition === "verdict") return verdict;
+  const changed = result.graded.violations.map((violation) => `Not allowed: ${violation}`);
+  return `${verdict} Its output:\n\n${[...changed, result.output].join("\n").slice(0, 12_000)}`;
+}
+
+const userMessage = (text) => `${JSON.stringify({ type: "user", message: { role: "user", content: text } })}\n`;
+
+/** `onStop` gets the result event each time the agent stops, and returns the next message or null. */
+function runClaude(model, prompt, cwd, configFile, onStop) {
   const args = [
-    "-p", prompt,
+    "-p",
+    "--input-format", "stream-json",
     "--model", model,
     "--restricted",
     "--setting-sources", "",
@@ -154,7 +181,7 @@ function runClaude(model, prompt, cwd, configFile) {
     "--verbose"
   ];
   return new Promise((resolve) => {
-    const child = spawn("claude", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("claude", args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -162,7 +189,23 @@ function runClaude(model, prompt, cwd, configFile) {
       timedOut = true;
       child.kill("SIGKILL");
     }, Number(opts.timeout) * 1000);
-    child.stdout.on("data", (chunk) => (stdout += chunk));
+    child.stdin.on("error", (error) => (stderr += error.message));
+    child.stdin.write(userMessage(prompt));
+    let partial = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      const lines = (partial + chunk).split("\n");
+      partial = lines.pop();
+      for (const line of lines) {
+        if (!line.includes('"type":"result"')) continue;
+        const event = JSON.parse(line);
+        if (event.type !== "result") continue;
+        const next = onStop(event);
+        if (next === null) child.stdin.end();
+        else child.stdin.write(userMessage(next));
+      }
+    });
     child.stderr.on("data", (chunk) => (stderr += chunk));
     child.on("error", (error) => (stderr += error.message));
     child.on("close", () => {
@@ -212,7 +255,25 @@ async function runTrial({ model, condition, task, trial }) {
       "Do not add axioms or block comments, and only edit src/Lib.antt.";
 
     const started = Date.now();
-    const { events, stdout, stderr, timedOut } = await runClaude(model, prompt, dir, configFile);
+    const submissionFile = path.join(dir, "src", "Lib.antt");
+    const readSubmission = () => (fs.existsSync(submissionFile) ? fs.readFileSync(submissionFile, "utf8") : "");
+    const attempts = [];
+    const { events, stdout, stderr, timedOut } = await runClaude(model, prompt, dir, configFile, (event) => {
+      if (!FEEDBACK.includes(condition)) return null;
+      const submission = readSubmission();
+      const result = grade(task, submission);
+      attempts.push({
+        solved: result.solved,
+        ...result.graded,
+        stop: event.subtype,
+        isError: event.is_error,
+        wallMs: Date.now() - started,
+        costUsd: event.total_cost_usd,
+        turns: event.num_turns,
+        submission
+      });
+      return event.is_error ? null : feedback(condition, attempts.length, result);
+    });
     const wallMs = Date.now() - started;
     if (opts.transcripts) {
       fs.mkdirSync(opts.transcripts, { recursive: true });
@@ -228,9 +289,8 @@ async function runTrial({ model, condition, task, trial }) {
         if (block.type === "tool_use") toolCalls[block.name] = (toolCalls[block.name] ?? 0) + 1;
       }
     }
-    const submissionFile = path.join(dir, "src", "Lib.antt");
-    const submission = fs.existsSync(submissionFile) ? fs.readFileSync(submissionFile, "utf8") : "";
-    const graded = grade(task, submission);
+    const submission = readSubmission();
+    const { graded, solved } = grade(task, submission);
     return {
       model,
       resolvedModel: init?.model ?? null,
@@ -240,14 +300,15 @@ async function runTrial({ model, condition, task, trial }) {
       trial,
       // No result event means the agent did not finish; that is kept apart from a wrong proof.
       completed: Boolean(result),
-      solved: graded.accepted && graded.violations.length === 0,
+      solved,
       ...graded,
       stop: timedOut ? "timeout" : (result?.subtype ?? "no-result"),
       isError: result?.is_error ?? true,
       wallMs,
       costUsd: result?.total_cost_usd ?? null,
-      turns: result?.num_turns ?? null,
+      turns: attempts.length > 0 ? attempts.reduce((sum, attempt) => sum + attempt.turns, 0) : (result?.num_turns ?? null),
       toolCalls,
+      ...(attempts.length > 0 && { attempts }),
       permissionDenials: result?.permission_denials?.length ?? null,
       submission
     };
@@ -283,8 +344,12 @@ if (opts.regrade) {
     const task = tasks.find((item) => item.id === run.task);
     if (!task) continue;
     const before = run.solved;
-    Object.assign(run, grade(task, run.submission));
-    run.solved = run.accepted && run.violations.length === 0;
+    const { graded, solved } = grade(task, run.submission);
+    Object.assign(run, graded, { solved });
+    for (const attempt of run.attempts ?? []) {
+      const again = grade(task, attempt.submission);
+      Object.assign(attempt, again.graded, { solved: again.solved });
+    }
     if (run.solved !== before) console.log(`${run.model} ${run.condition} ${run.task} #${run.trial}: solved ${before} -> ${run.solved}`);
   }
   fs.writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
@@ -306,7 +371,7 @@ const report = {
   startedAt: new Date().toISOString(),
   claudeCode: spawnSync("claude", ["--version"], { encoding: "utf8" }).stdout?.trim() ?? null,
   antt: spawnSync(anttBin, ["--version"], { encoding: "utf8" }).stdout?.trim() ?? null,
-  settings: { trials: Number(opts.trials), budgetUsd: Number(opts.budget), timeoutSeconds: Number(opts.timeout) },
+  settings: { trials: Number(opts.trials), budgetUsd: Number(opts.budget), timeoutSeconds: Number(opts.timeout), attempts: Number(opts.attempts) },
   runs: []
 };
 const outFile = path.resolve(opts.out);
@@ -314,6 +379,12 @@ fs.mkdirSync(path.dirname(outFile), { recursive: true });
 
 async function worker() {
   for (let job = queue.shift(); job; job = queue.shift()) {
+    const spent = report.runs.reduce((sum, run) => sum + (run.costUsd ?? 0), 0);
+    if (spent >= Number(opts["max-total"])) {
+      console.log(`Stopped at $${spent.toFixed(2)} with ${queue.length + 1} runs left`);
+      queue.length = 0;
+      return;
+    }
     const run = await runTrial(job);
     report.runs.push(run);
     fs.writeFileSync(outFile, `${JSON.stringify(report, null, 2)}\n`);
