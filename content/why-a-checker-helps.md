@@ -98,4 +98,4 @@ If you build tools for agents, send them the whole error, with the line. "Failed
 
 ---
 
-astrocode.tech | stellarfirm.ai
+stellarfirm.ai
